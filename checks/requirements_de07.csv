@@ -1,0 +1,35 @@
+id,deliverable,requirement,kind,file,where,expect
+D1.01,D1 Diagnosis,Findings are ranked by risk,heading,data_findings.md,,ranked by risk
+D1.02,D1 Diagnosis,Every finding says how it was found,section_has,data_findings.md,^F-\d+,How I detected it
+D1.03,D1 Diagnosis,Every finding gives its scale,section_has,data_findings.md,^F-\d+,Scale:
+D1.04,D1 Diagnosis,Every finding gives its effect on the client's number,section_has,data_findings.md,^F-\d+,Effect on the client
+D1.05,D1 Diagnosis,Rows are reconciled from files to figures,heading,data_findings.md,,^Reconciliation
+D1.06,D1 Diagnosis,Things that look wrong but are fine are listed,heading,data_findings.md,,is not wrong
+D1.07,D1 Diagnosis,What could not be verified is listed,heading,data_findings.md,,Could not verify
+D1.08,D1 Diagnosis,Nothing is fixed that was not broken,judge,data_findings.md,,Clean patterns are counted and not corrected
+D2.01,D2 Report,The .pbix is handed over,file,powerbi/*.pbix,,1
+D2.02,D2 Report,One folder path setting is the only manual step,text,powerbi/*/definition/expressions.tmdl,,RootFolder
+D2.03,D2 Report,Every feed comes through a folder connector,text,powerbi/*/definition/expressions.tmdl,,Folder\.Files
+D2.04,D2 Report,Attended means strictly more than 30 minutes,text,powerbi/*/definition/tables/Attendance.tmdl,,\[Minutes\] > AttendedOverMinutes
+D2.05,D2 Report,No track is named in the queries,absent,powerbi/*/definition/expressions.tmdl,,"""(Cloud|PowerBI) Training"""
+D2.06,D2 Report,There is a date table and a week table,file,powerbi/*/definition/tables/[DW]*.tmdl,,2-3
+D2.07,D2 Report,Page that shows why a learner is or is not on the list,file,powerbi/*/definition/pages/learner_story/page.json,,1
+D2.08,D2 Report,Slicers for cohort track and status and a drill-down hierarchy work,judge,powerbi/,,Tried by hand in Power BI Desktop
+D2.09,D2 Report,Refresh picks up new files and a third track,judge,outputs/,,Result of the test folders in Power BI Desktop
+D2.10,D2 Report,Figures match an independent count,file,outputs/comparison.md,,1
+D2.11,D2 Report,The first page answers who and why in under a minute,judge,powerbi/,,Screenshot of the first page and a timed try
+D3.01,D3 Decisions,Between 3 and 6 decision records,file,decisions/ADR-*.md,,3-6
+D3.02,D3 Decisions,One is on the at-risk definition,file,decisions/ADR-*at-risk*.md,,1
+D3.03,D3 Decisions,One is on the model design,file,decisions/ADR-*model*.md,,1
+D3.04,D3 Decisions,Rejected alternatives are given,heading,decisions/ADR-*.md,,Alternatives considered
+D3.05,D3 Decisions,Cost to the client if wrong is given,text,decisions/ADR-*.md,,What it costs the client if I am wrong
+D3.06,D3 Decisions,What survives the third track is stated,heading,decisions/ADR-*.md,,What this survives
+D3.07,D3 Decisions,Every choice is practical in use and at a larger scale,judge,decisions/,,Tested or argued at 1000 learners
+D4.01,D4 Memo,Memo starts with findings,heading,client_memo.md,,What I found
+D4.02,D4 Memo,Memo recommends next steps,heading,client_memo.md,,What I recommend
+D4.03,D4 Memo,No tool names in the memo,absent,client_memo.md,,power ?bi|power query|\bDAX\b|\bzoom\b|excel|python|github
+D4.04,D4 Memo,Memo is one page,judge,client_memo.md,,Rendered at 11 pt with normal margins
+D5.01,D5 Improvement,Improvement says what it is worth to Abena,heading,improvement.md,,What it is worth
+D5.02,D5 Improvement,The improvement is built,file,powerbi/*/definition/pages/changes/page.json,,1
+H.01,Hygiene,Names and emails stay out of the repository,text,.gitignore,,^data/
+H.02,Hygiene,README has one line on the use of AI,heading,README.md,,Use of AI
