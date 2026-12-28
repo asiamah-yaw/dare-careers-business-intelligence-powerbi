@@ -1,0 +1,8 @@
+# Learner names and emails
+data/
+
+# Files Power BI Desktop keeps for itself
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+__pycache__/
