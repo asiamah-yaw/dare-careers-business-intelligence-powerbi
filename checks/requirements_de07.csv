@@ -7,7 +7,7 @@ D1.05,D1 Diagnosis,Rows are reconciled from files to figures,heading,data_findin
 D1.06,D1 Diagnosis,Things that look wrong but are fine are listed,heading,data_findings.md,,is not wrong
 D1.07,D1 Diagnosis,What could not be verified is listed,heading,data_findings.md,,Could not verify
 D1.08,D1 Diagnosis,Nothing is fixed that was not broken,judge,data_findings.md,,Clean patterns are counted and not corrected
-D2.01,D2 Report,The .pbix is handed over,file,powerbi/*.pbix,,1
+D2.01,D2 Report,The .pbix is handed over separately because it holds names,judge,powerbi/,,Saved from the final version and handed in through the course page
 D2.02,D2 Report,One folder path setting is the only manual step,text,powerbi/*/definition/expressions.tmdl,,RootFolder
 D2.03,D2 Report,Every feed comes through a folder connector,text,powerbi/*/definition/expressions.tmdl,,Folder\.Files
 D2.04,D2 Report,Attended means strictly more than 30 minutes,text,powerbi/*/definition/tables/Attendance.tmdl,,\[Minutes\] > AttendedOverMinutes

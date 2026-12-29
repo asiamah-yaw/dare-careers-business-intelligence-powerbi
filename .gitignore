@@ -1,6 +1,12 @@
 # Learner names and emails
 data/
 
+# The finished report file stores learner names and emails
+*.pbix
+
+# Screenshots stay here until someone has checked that no name shows
+screenshots_unchecked/
+
 # Files Power BI Desktop keeps for itself
 **/.pbi/localSettings.json
 **/.pbi/cache.abf
