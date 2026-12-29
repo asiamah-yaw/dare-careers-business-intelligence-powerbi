@@ -1,0 +1,68 @@
+/// One row per learner, week and assessment type.
+table Assessment
+	lineageTag: 51e67a88-4cdb-5564-88cc-ff25ab385fc7
+
+	column 'Learner Key'
+		dataType: string
+		isHidden
+		lineageTag: 3ce24340-c32d-5058-8212-d5deac7d71b5
+		summarizeBy: none
+		sourceColumn: Learner Key
+
+		annotation SummarizationSetBy = User
+
+	column 'Week Key'
+		dataType: string
+		isHidden
+		lineageTag: ad4f9e0e-8223-5200-bf20-e033ad40195c
+		summarizeBy: none
+		sourceColumn: Week Key
+
+		annotation SummarizationSetBy = User
+
+	/// Monday of the week the score belongs to.
+	column 'Week Starting'
+		dataType: dateTime
+		isHidden
+		formatString: d mmm yyyy
+		lineageTag: 1432deed-2c34-5b34-a4c4-76f8d5dacfa3
+		summarizeBy: none
+		sourceColumn: Week Starting
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Assessment Type'
+		dataType: string
+		lineageTag: ec46d22f-5ccf-5867-b962-75c5376527c5
+		summarizeBy: none
+		sourceColumn: Assessment Type
+
+		annotation SummarizationSetBy = User
+
+	column Score
+		dataType: double
+		isHidden
+		formatString: 0
+		lineageTag: e20b2e3d-7983-56a2-8030-7f51326b0227
+		summarizeBy: none
+		sourceColumn: Score
+
+		annotation SummarizationSetBy = User
+
+	partition Assessment = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					Scored = Table.SelectRows(ScoreRows, each [Score] <> null),
+					JoinWeek = Table.NestedJoin(Scored, {"Week Key"}, Week, {"Week Key"}, "W", JoinKind.LeftOuter),
+					// A weekly score is dated the Monday of its week, so the date table filters scores as well as classes.
+					WithMonday = Table.ExpandTableColumn(JoinWeek, "W", {"Week Starting"}),
+					Kept = Table.SelectColumns(WithMonday, {"Learner Key", "Week Key", "Week Starting", "Assessment Type", "Score"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"Week Starting", type date}, {"Score", type number}})
+				in
+					Typed
+
+	annotation PBI_ResultType = Table

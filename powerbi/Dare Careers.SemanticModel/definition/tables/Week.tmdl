@@ -1,0 +1,62 @@
+/// One row per class week of one track in one intake.
+table Week
+	lineageTag: 60782a44-453f-5b9b-a063-ed43a68977ae
+
+	column 'Week Key'
+		dataType: string
+		isHidden
+		lineageTag: 7ed9b744-88c9-51c3-a080-23d346c9105e
+		summarizeBy: none
+		sourceColumn: Week Key
+
+		annotation SummarizationSetBy = User
+
+	/// Week of the programme, from the week folder.
+	column 'Week Number'
+		dataType: int64
+		formatString: 0
+		lineageTag: 7b7aa708-d1ea-5084-b727-44c4390cf8fd
+		summarizeBy: none
+		sourceColumn: Week Number
+
+		annotation SummarizationSetBy = User
+
+	column Week
+		dataType: string
+		lineageTag: 6901e255-ef63-550a-96e9-eb46c3ffc887
+		summarizeBy: none
+		sourceColumn: Week
+		sortByColumn: 'Week Starting'
+
+		annotation SummarizationSetBy = User
+
+	column 'Week Starting'
+		dataType: dateTime
+		formatString: d mmm yyyy
+		lineageTag: c0ad3585-5cec-5004-9353-bf4dd51b8cb8
+		summarizeBy: none
+		sourceColumn: Week Starting
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition Week = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					Taught = Table.Group(ClassDays, {"Week Key", "Class Key", "Week Number"}, {{"Week Starting", each fnMonday(List.Min([Class Date])), type date}}),
+					// A score can arrive for a week that has no Zoom file yet. Its Monday is worked out from the first class.
+					Scored = Table.Distinct(Table.SelectColumns(ScoreRows, {"Week Key", "Class Key", "Week Number"}), {"Week Key"}),
+					NotTaught = Table.NestedJoin(Scored, {"Week Key"}, Taught, {"Week Key"}, "T", JoinKind.LeftAnti),
+					JoinClass = Table.ExpandTableColumn(Table.NestedJoin(NotTaught, {"Class Key"}, Classes, {"Class Key"}, "C", JoinKind.Inner), "C", {"First Class"}),
+					WithMonday = Table.AddColumn(JoinClass, "Week Starting", each Date.AddDays(fnMonday([First Class]), 7 * ([Week Number] - 1)), type date),
+					Combined = Table.Combine({Taught, Table.SelectColumns(WithMonday, {"Week Key", "Class Key", "Week Number", "Week Starting"})}),
+					AddLabel = Table.AddColumn(Combined, "Week", each "Week " & Text.From([Week Number]) & " (" & Date.ToText([Week Starting], [Format = "dd MMM yyyy", Culture = "en-US"]) & ")", type text),
+					Kept = Table.SelectColumns(AddLabel, {"Week Key", "Week Number", "Week", "Week Starting"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"Week Number", Int64.Type}, {"Week Starting", type date}})
+				in
+					Typed
+
+	annotation PBI_ResultType = Table

@@ -1,0 +1,47 @@
+/// One row per learner per day they took part.
+table Participation
+	lineageTag: 7590855b-520c-5903-bd4f-20f5002b84fa
+
+	column 'Learner Key'
+		dataType: string
+		isHidden
+		lineageTag: 2b183332-b904-5970-b883-acb416a9fad0
+		summarizeBy: none
+		sourceColumn: Learner Key
+
+		annotation SummarizationSetBy = User
+
+	column 'Class Date'
+		dataType: dateTime
+		isHidden
+		formatString: d mmm yyyy
+		lineageTag: adec1392-a655-5be2-afb7-c37027d7f5f5
+		summarizeBy: none
+		sourceColumn: Class Date
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Week Key'
+		dataType: string
+		isHidden
+		lineageTag: e77bc68f-9dec-5da2-8008-3be8c5ac9301
+		summarizeBy: none
+		sourceColumn: Week Key
+
+		annotation SummarizationSetBy = User
+
+	partition Participation = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					Matched = Table.SelectRows(RegisterNames, each [Learner Key] <> null and [Class Date] <> null),
+					JoinDays = Table.NestedJoin(Matched, {"Class Key", "Class Date"}, ClassDays, {"Class Key", "Class Date"}, "D", JoinKind.Inner),
+					WithWeek = Table.ExpandTableColumn(JoinDays, "D", {"Week Key"}),
+					OnePerDay = Table.Distinct(Table.SelectColumns(WithWeek, {"Learner Key", "Class Date", "Week Key"}))
+				in
+					OnePerDay
+
+	annotation PBI_ResultType = Table

@@ -1,0 +1,31 @@
+/// The four things watched on the unusual weeks page. Not related to any table on purpose.
+table 'Unusual Measure'
+	lineageTag: c9bd3f38-1f33-5d5b-84d8-27be64f0d2bc
+
+	column 'Measure Order'
+		dataType: int64
+		isHidden
+		lineageTag: 11669a31-301b-570b-a4ae-2304adb6108b
+		summarizeBy: none
+		sourceColumn: Measure Order
+
+		annotation SummarizationSetBy = User
+
+	column Measure
+		dataType: string
+		lineageTag: 8e8928a2-ab28-514b-97fd-57d179c04ebe
+		summarizeBy: none
+		sourceColumn: Measure
+		sortByColumn: 'Measure Order'
+
+		annotation SummarizationSetBy = User
+
+	partition 'Unusual Measure' = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				#table(
+					type table [Measure Order = Int64.Type, Measure = text],
+					{{1, "Attendance"}, {2, "Participation"}, {3, "Lab score"}, {4, "Quiz score"}})
+
+	annotation PBI_ResultType = Table

@@ -1,0 +1,39 @@
+relationship 472f54c4-e3d6-5a71-a552-620503f29b83
+	fromColumn: Attendance.'Learner Key'
+	toColumn: Learner.'Learner Key'
+
+relationship ada08e02-ca0b-5732-93c1-2f49ab740475
+	fromColumn: Participation.'Learner Key'
+	toColumn: Learner.'Learner Key'
+
+relationship 2c55a3b7-ef2d-562d-8c87-1a685a3ab260
+	fromColumn: Assessment.'Learner Key'
+	toColumn: Learner.'Learner Key'
+
+relationship b1c852e7-7e97-5581-8d39-1294666612f9
+	fromColumn: Learner.'Track Folder'
+	toColumn: Track.'Track Folder'
+
+relationship 10bb731f-3346-5f58-9b40-3bd32a9aa3c9
+	fromColumn: Attendance.'Week Key'
+	toColumn: Week.'Week Key'
+
+relationship c5e3ca2f-f6d5-5dfa-8c51-30802c3f2d21
+	fromColumn: Participation.'Week Key'
+	toColumn: Week.'Week Key'
+
+relationship 0847db02-350f-5027-ad20-2836dec91e7d
+	fromColumn: Assessment.'Week Key'
+	toColumn: Week.'Week Key'
+
+relationship 7b0f060a-96c3-593f-94cf-a466190a1dcf
+	fromColumn: Attendance.'Class Date'
+	toColumn: Date.Date
+
+relationship cd57cd09-97d1-5bdf-a066-6ac4a63e0bc4
+	fromColumn: Participation.'Class Date'
+	toColumn: Date.Date
+
+relationship 213da3aa-dd45-58c3-a5fa-127e448d6129
+	fromColumn: Assessment.'Week Starting'
+	toColumn: Date.Date

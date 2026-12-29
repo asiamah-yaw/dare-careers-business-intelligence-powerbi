@@ -1,0 +1,33 @@
+/// One row per track folder. A new track folder becomes a new row.
+table Track
+	lineageTag: d7e7eccb-7d70-585e-9633-c08c3355310a
+
+	column 'Track Folder'
+		dataType: string
+		isHidden
+		lineageTag: 3a42411d-b201-5b41-b18c-8798d766bc31
+		summarizeBy: none
+		sourceColumn: Track Folder
+
+		annotation SummarizationSetBy = User
+
+	column Track
+		dataType: string
+		lineageTag: 0b164f2f-f6d6-5733-b109-94e18fbab723
+		summarizeBy: none
+		sourceColumn: Track
+
+		annotation SummarizationSetBy = User
+
+	partition Track = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					Source = Table.Distinct(Table.SelectColumns(Table.SelectRows(Files, each [Is Usable]), {"Track Folder"})),
+					AddTrack = Table.AddColumn(Source, "Track", each Text.Trim(Text.Replace([Track Folder], "Training", "")), type text),
+					Typed = Table.TransformColumnTypes(AddTrack, {{"Track Folder", type text}})
+				in
+					Typed
+
+	annotation PBI_ResultType = Table

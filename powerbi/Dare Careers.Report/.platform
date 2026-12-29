@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "Dare Careers"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "8d1f6c3a-2b54-4c1e-9f0b-6a7c2d9e4b10"
+  }
+}

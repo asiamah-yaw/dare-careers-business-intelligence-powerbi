@@ -1,0 +1,130 @@
+/// Counts of things that could make a number wrong. Recounted on every refresh.
+table 'Data Check'
+	lineageTag: 7c5b21ad-7c4a-5207-8dc1-1d79ecad1f28
+
+	column 'Check Order'
+		dataType: int64
+		isHidden
+		lineageTag: a2bb48d3-ea54-5ff3-92e4-fdc676655b0d
+		summarizeBy: none
+		sourceColumn: Check Order
+
+		annotation SummarizationSetBy = User
+
+	column Check
+		dataType: string
+		lineageTag: 15c5fac8-8a83-5541-8322-1da19777f272
+		summarizeBy: none
+		sourceColumn: Check
+		sortByColumn: 'Check Order'
+
+		annotation SummarizationSetBy = User
+
+	column 'What It Means'
+		dataType: string
+		lineageTag: 5a390958-0496-53ac-a57f-7c5054b5840c
+		summarizeBy: none
+		sourceColumn: What It Means
+
+		annotation SummarizationSetBy = User
+
+	column Level
+		dataType: string
+		isHidden
+		lineageTag: 69f4ebb2-10af-5c4b-b77a-9942d0f9b965
+		summarizeBy: none
+		sourceColumn: Level
+
+		annotation SummarizationSetBy = User
+
+	column Found
+		dataType: int64
+		formatString: #,0
+		lineageTag: 313b4c98-fb25-574c-aa07-1ce99503ad34
+		summarizeBy: none
+		sourceColumn: Found
+
+		annotation SummarizationSetBy = User
+
+	column Result
+		dataType: string
+		lineageTag: 60c318e0-21a4-5538-8817-33c0352f9e36
+		summarizeBy: none
+		sourceColumn: Result
+
+		annotation SummarizationSetBy = User
+
+	partition 'Data Check' = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					Zoom = Table.Buffer(ZoomRowsAll),
+					Dated = Table.Buffer(ZoomRows),
+					Days = Table.Buffer(ClassDays),
+					Scores = Table.Buffer(ScoreRows),
+					Status = Table.Buffer(StatusRows),
+					Register = Table.Buffer(RegisterDays),
+					Names = Table.Buffer(RegisterNames),
+					FileList = Table.Buffer(Table.RemoveColumns(Files, {"Content"})),
+					Count = (t as table, test as function) as number => Table.RowCount(Table.SelectRows(t, test)),
+					NotIn = (left as table, right as table, keys as list) as number => Table.RowCount(Table.NestedJoin(left, keys, right, keys, "Other", JoinKind.LeftAnti)),
+					Roster = Table.Distinct(Table.Combine({Table.SelectColumns(Dated, {"Learner Key", "Class Key"}), Table.SelectColumns(Scores, {"Learner Key", "Class Key"}), Table.SelectColumns(Status, {"Learner Key", "Class Key"})})),
+					ExpectedDays = Table.RowCount(Table.ExpandTableColumn(Table.NestedJoin(Days, {"Class Key"}, Roster, {"Class Key"}, "L", JoinKind.Inner), "L", {"Learner Key"})),
+					LearnerDays = Table.Distinct(Table.SelectColumns(Dated, {"Learner Key", "Class Date"})),
+					MissingWeekdays =
+						let
+							PerClass = Table.Group(Days, {"Class Key"}, {{"Gap", each
+								let
+									First = List.Min([Class Date]),
+									Last = List.Max([Class Date]),
+									All = List.Dates(First, Duration.Days(Last - First) + 1, #duration(1, 0, 0, 0)),
+									Weekdays = List.Select(All, each Date.DayOfWeek(_, Day.Monday) < 5)
+								in
+									List.Count(List.Difference(Weekdays, [Class Date])), Int64.Type}})
+						in
+							List.Sum(PerClass[Gap]) ?? 0,
+					WrongWeek =
+						let
+							Mondays = Table.Distinct(Table.AddColumn(Table.SelectColumns(Days, {"Week Key", "Class Date"}), "Monday", each fnMonday([Class Date]), type date), {"Week Key", "Monday"})
+						in
+							Table.RowCount(Mondays) - List.Count(List.Distinct(Mondays[Week Key])),
+					Spellings =
+						let
+							PerLearner = Table.Group(Dated, {"Learner Key"}, {{"Spellings", each List.Count(List.Distinct([Name])), Int64.Type}})
+						in
+							Count(PerLearner, each [Spellings] > 1),
+					TaughtWeeks = Table.Distinct(Table.SelectColumns(Days, {"Class Key", "Week Key"})),
+					ExpectedScores = 2 * Table.RowCount(Table.ExpandTableColumn(Table.NestedJoin(TaughtWeeks, {"Class Key"}, Roster, {"Class Key"}, "L", JoinKind.Inner), "L", {"Learner Key"})),
+					GotScores = Table.RowCount(Table.Distinct(Table.SelectColumns(Table.NestedJoin(Table.SelectRows(Scores, each [Score] <> null), {"Week Key"}, TaughtWeeks, {"Week Key"}, "T", JoinKind.Inner), {"Learner Key", "Week Key", "Assessment Type"}))),
+					ScoreFiles = Count(FileList, each [Feed] = "Scores" and [Is Usable]),
+					// Stop = fix before calling anyone. Know = normal at times, worth knowing.
+					Checks = #table(
+						type table [Check Order = Int64.Type, Check = text, What It Means = text, Level = text, Found = Int64.Type],
+						{
+							{1, "Zoom rows whose length could not be read", "The minutes are written in a way the report does not know. These days are left out of the attendance rate, not counted as absent.", "Stop", Count(Zoom, each [Minutes] = null)},
+							{2, "Zoom rows where the length disagrees with join and leave times", "The written length and the clock times differ by more than one minute, so the length may be misread.", "Stop", Count(Zoom, each [Minutes] <> null and [Clock Minutes] <> null and Number.Abs([Minutes] - [Clock Minutes]) > 1)},
+							{3, "Zoom files whose name is not a date", "The class date comes from the file name, for example 05-Aug-2024.csv. These rows are left out.", "Stop", Count(Zoom, each [Class Date] = null)},
+							{4, "Files in a folder the report does not recognise", "The file is ignored. Check its folder name and file type.", "Stop", Count(FileList, each not [Is Usable])},
+							{5, "Score workbooks without both a Labs and a Quizzes sheet", "The scores from that sheet are missing.", "Stop", 2 * ScoreFiles - Table.RowCount(ScoreSheets)},
+							{6, "Exact repeated Zoom rows removed", "The same session was exported twice. One copy is kept.", "Know", Count(Zoom, each [Class Date] <> null) - Table.RowCount(Dated)},
+							{7, "Learner-days with more than one Zoom row", "The learner left and came back, or two files cover one day. Each row is judged on its own against the 30 minutes.", "Stop", Table.RowCount(Dated) - Table.RowCount(LearnerDays)},
+							{8, "Learner-days with no Zoom row at all", "The learner did not join. Counted as not attended.", "Know", ExpectedDays - Table.RowCount(LearnerDays)},
+							{9, "Weekdays with no class file", "A holiday, or a file that has not been dropped in yet. Not counted as an absence.", "Know", MissingWeekdays},
+							{10, "Class files dated on a weekend", "Classes run Monday to Friday, so the date may be wrong.", "Stop", Count(Days, each Date.DayOfWeek([Class Date], Day.Monday) > 4)},
+							{11, "Week folders holding dates from more than one week", "A file is probably in the wrong week folder.", "Stop", WrongWeek},
+							{12, "Class days with no participation register", "The register has not been filled in yet. Those days are left out of the participation rate.", "Know", NotIn(Table.SelectColumns(Days, {"Class Key", "Class Date"}), Register, {"Class Key", "Class Date"})},
+							{13, "Register days with no Zoom file, or a date that cannot be read", "Participation on those days is not counted.", "Stop", NotIn(Table.SelectColumns(Register, {"Class Key", "Class Date"}), Days, {"Class Key", "Class Date"})},
+							{14, "Names in the register that match no learner, or match two", "Participation is recorded by name, so a new spelling or a shared name cannot be credited.", "Stop", Count(Names, each [Learner Key] = null)},
+							{15, "Learners whose name is spelled more than one way", "The spelling seen most often is shown.", "Know", Spellings},
+							{16, "Scores that are not a number from 0 to 100", "Text is left out. A number outside 0 to 100 is still counted, so correct it in the workbook.", "Stop", Count(Scores, each [Score] = null or [Score] < 0 or [Score] > 100)},
+							{17, "Scores missing for weeks already taught", "The average uses the scores that exist.", "Know", ExpectedScores - GotScores},
+							{18, "Learners with scores or a result but no Zoom record", "The email may be typed differently in one of the files.", "Stop", NotIn(Table.Distinct(Table.SelectColumns(Roster, {"Learner Key"})), Dated, {"Learner Key"})},
+							{19, "Learners with no result recorded yet", "Normal while an intake is running. They are left out of the graduation and certification rates.", "Know", NotIn(Table.Distinct(Table.SelectColumns(Roster, {"Learner Key"})), Status, {"Learner Key"})},
+							{20, "Learners marked certified but not graduated", "Certification needs graduation, so one of the two is wrong.", "Stop", Count(Status, each [Certification Status] = "certified" and [Graduation Status] <> "graduate")}
+						}),
+					AddResult = Table.AddColumn(Checks, "Result", each if [Found] = 0 then "Clear" else if [Level] = "Stop" then "Fix first" else "Good to know", type text)
+				in
+					AddResult
+
+	annotation PBI_ResultType = Table

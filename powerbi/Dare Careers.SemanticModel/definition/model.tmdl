@@ -1,0 +1,35 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+queryGroup '1 Settings'
+
+	annotation PBI_QueryGroupOrder = 0
+
+queryGroup '2 Read the folders'
+
+	annotation PBI_QueryGroupOrder = 1
+
+queryGroup '3 Tables'
+
+	annotation PBI_QueryGroupOrder = 2
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["RootFolder", "AttendedOverMinutes", "fnKey", "fnDate", "fnMinutes", "fnTime", "fnMonday", "fnFeed", "fnSheet", "Files", "ZoomRowsAll", "ZoomRows", "ClassDays", "Classes", "ScoreSheets", "ScoreRows", "StatusRows", "RegisterDays", "RegisterNames", "Learner", "Track", "Week", "Date", "Attendance", "Participation", "Assessment", "Unusual Measure", "Calls A Week", "Data Check"]
+
+ref table Learner
+ref table Track
+ref table Week
+ref table Date
+ref table Attendance
+ref table Participation
+ref table Assessment
+ref table 'Unusual Measure'
+ref table 'Calls A Week'
+ref table 'Data Check'

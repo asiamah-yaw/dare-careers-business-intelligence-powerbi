@@ -1,0 +1,356 @@
+/// The folder that holds the track folders. This is the only setting to change on a new computer.
+expression RootFolder = "C:\Users\YawAsiamah\dare-careers-business-intelligence-powerbi\data\Module 7 Data" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: e7844ed3-ba38-5fee-868c-e4be3c005822
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Text
+
+/// A session counts as attended when it is longer than this many minutes. Exactly this many does not count.
+expression AttendedOverMinutes = 30 meta [IsParameterQuery = true, Type = "Number", IsParameterQueryRequired = true]
+	lineageTag: 257f4678-da76-528d-aa74-0793a96ee4b0
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Number
+
+/// Makes a text safe to match on: no outer spaces, no double spaces, lower case.
+expression fnKey =
+		(value as any) as nullable text =>
+			let
+				Words = if value = null then {} else List.Select(Text.SplitAny(Text.From(value), " #(00A0)#(tab)#(cr)#(lf)"), each _ <> ""),
+				Joined = Text.Lower(Text.Combine(Words, " "))
+			in
+				if Joined = "" then null else Joined
+	lineageTag: 3f5c0892-93f9-5fcc-bf24-bc7f724a42be
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// Reads a class date written as 05-Aug-2024, or a real date cell. Returns null if it is neither.
+expression fnDate =
+		(value as any) as nullable date =>
+			if value = null then null
+			else if value is date then value
+			else if value is datetime then DateTime.Date(value)
+			else try Date.FromText(Text.Trim(Text.From(value)), [Format = "dd-MMM-yyyy", Culture = "en-US"]) otherwise null
+	lineageTag: 306a795d-0cb3-54e4-9f03-8f03809b2723
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// Turns a session length into minutes. It reads the two ways the trainers write it: 66, and 1:46:00. Anything else returns null, so it is counted as unreadable and never as absent.
+expression fnMinutes =
+		(value as nullable text) as nullable number =>
+			let
+				Written = Text.Trim(value ?? ""),
+				Parts = Text.Split(Written, ":"),
+				Minutes =
+					if Written = "" then null
+					else if List.Count(Parts) = 1 then Number.FromText(Written, "en-US")
+					else if List.Count(Parts) = 3 then Number.FromText(Parts{0}, "en-US") * 60 + Number.FromText(Parts{1}, "en-US") + Number.FromText(Parts{2}, "en-US") / 60
+					else null
+			in
+				try Minutes otherwise null
+	lineageTag: 600ec4c7-4317-55b5-abd9-d47630874d45
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// Reads a time of day written as 18:09 or 06:02 PM.
+expression fnTime =
+		(value as nullable text) as nullable time =>
+			try Time.FromText(Text.Trim(value), [Culture = "en-US"]) otherwise null
+	lineageTag: e563a5c9-249f-5d6e-847c-da1f9c44d955
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// The Monday of the week a date falls in.
+expression fnMonday =
+		(value as nullable date) as nullable date =>
+			if value = null then null else Date.StartOfWeek(value, Day.Monday)
+	lineageTag: 535b0fb3-e566-5934-bc68-079597ebf4d2
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// Says which of the four feeds a folder holds, from the start of its name. This is the only place the folder names are written down.
+expression fnFeed =
+		(folder as text) as nullable text =>
+			let
+				Name = Text.Lower(Text.Trim(folder))
+			in
+				if Text.StartsWith(Name, "zoom") then "Zoom"
+				else if Text.StartsWith(Name, "participation") then "Participation"
+				else if Text.StartsWith(Name, "labs") then "Scores"
+				else if Text.StartsWith(Name, "status") then "Status"
+				else null
+	lineageTag: f9d4940f-9953-5432-8e1b-1c75097c08fc
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// Opens one worksheet: first row as headings, headings in lower case so Email and email match.
+expression fnSheet =
+		(sheet as table) as table =>
+			Table.TransformColumnNames(Table.PromoteHeaders(sheet, [PromoteAllScalars = true]), each Text.Lower(Text.Trim(_)))
+	lineageTag: f577b2cb-7526-5540-960d-a6d1e29f520e
+	queryGroup: '1 Settings'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Function
+
+/// Every file under RootFolder, with the feed, track and week read from the folders it sits in. No track is named here, so a new track folder appears by itself.
+expression Files =
+		let
+			Root = Text.TrimEnd(Text.Replace(RootFolder, "/", "\"), "\") & "\",
+			RootParts = {"", ""} & List.Select(Text.Split(Root, "\"), each _ <> ""),
+			Source = Folder.Files(Root),
+			// Excel writes a hidden ~$ file while a workbook is open. It is not data.
+			RealFiles = Table.SelectRows(Source, each not Text.StartsWith([Name], "~$") and not Text.StartsWith([Name], ".")),
+			AddPlace = Table.AddColumn(RealFiles, "Place", each
+				let
+					Below = List.Select(Text.Split(Text.Middle([Folder Path], Text.Length(Root)), "\"), each _ <> ""),
+					Parts = List.LastN(RootParts, 2) & Below,
+					FeedAt = List.PositionOf(List.Transform(List.Skip(Parts, 2), each fnFeed(_) <> null), true),
+					WeekFolder = List.Last(List.Select(Below, each Text.StartsWith(Text.Lower(_), "week"))),
+					Extension = Text.Lower([Extension]),
+					Feed = if FeedAt < 0 then null else fnFeed(Parts{FeedAt + 2}),
+					WeekNumber = if WeekFolder = null then null else try Int64.From(Text.Select(WeekFolder, {"0".."9"})) otherwise null
+				in
+					[
+						Feed = Feed,
+						Intake Folder = if FeedAt < 0 then null else Parts{FeedAt},
+						Track Folder = if FeedAt < 0 then null else Parts{FeedAt + 1},
+						Week Number = WeekNumber,
+						Is Usable =
+							if Feed = null then false
+							else if Feed = "Zoom" then Extension = ".csv" and WeekNumber <> null
+							else List.Contains({".xlsx", ".xlsm"}, Extension)
+					], type record),
+			Expanded = Table.ExpandRecordColumn(AddPlace, "Place", {"Feed", "Intake Folder", "Track Folder", "Week Number", "Is Usable"}),
+			// One class = one track in one intake folder.
+			AddClass = Table.AddColumn(Expanded, "Class Key", each if [Feed] = null then null else [Intake Folder] & "|" & [Track Folder], type nullable text),
+			Kept = Table.SelectColumns(AddClass, {"Name", "Content", "Feed", "Track Folder", "Week Number", "Class Key", "Is Usable"})
+		in
+			Kept
+	lineageTag: 43819501-20a9-5359-97e4-afb54fcd7af9
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// Every row of every Zoom file, before exact repeats are removed. All columns stay as text, so no automatic type can break one track's durations.
+expression ZoomRowsAll =
+		let
+			ZoomFiles = Table.SelectRows(Files, each [Feed] = "Zoom" and [Is Usable]),
+			AddRows = Table.AddColumn(ZoomFiles, "Rows", each
+				Table.SelectColumns(
+					fnSheet(Csv.Document([Content], [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv])),
+					{"name", "email", "join time", "leave time", "duration"},
+					MissingField.UseNull), type table),
+			// The class date exists only in the file name.
+			AddDate = Table.AddColumn(AddRows, "Class Date", each fnDate(Text.BeforeDelimiter([Name], ".", {0, RelativePosition.FromEnd})), type nullable date),
+			Trimmed = Table.SelectColumns(AddDate, {"Class Key", "Track Folder", "Week Number", "Class Date", "Rows"}),
+			Expanded = Table.ExpandTableColumn(Trimmed, "Rows", {"name", "email", "join time", "leave time", "duration"}, {"Name", "Email", "Join", "Leave", "Duration As Written"}),
+			KeyedEmail = Table.TransformColumns(Expanded, {{"Email", fnKey, type nullable text}}),
+			WithEmail = Table.SelectRows(KeyedEmail, each [Email] <> null),
+			AddNameKey = Table.AddColumn(WithEmail, "Name Key", each fnKey([Name]), type nullable text),
+			AddLearner = Table.AddColumn(AddNameKey, "Learner Key", each [Class Key] & "|" & [Email], type text),
+			AddMinutes = Table.AddColumn(AddLearner, "Minutes", each fnMinutes([Duration As Written]), type nullable number),
+			// Leave minus join gives a second, independent reading of the same session. Used only to check the first.
+			AddClock = Table.AddColumn(AddMinutes, "Clock Minutes", each
+				let
+					Length = Duration.TotalMinutes(fnTime([Leave]) - fnTime([Join]))
+				in
+					if Length = null then null else if Length < 0 then Length + 1440 else Length, type nullable number)
+		in
+			AddClock
+	lineageTag: 246c1522-8b1c-5b2e-b60b-c78bd9066e2c
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// Zoom rows with exact repeats removed: same learner, date, join, leave and length. Today it removes none.
+expression ZoomRows =
+		Table.Distinct(
+			Table.SelectRows(ZoomRowsAll, each [Class Date] <> null),
+			{"Learner Key", "Class Date", "Join", "Leave", "Duration As Written"})
+	lineageTag: f495c0cc-fd77-52bd-b65e-3b3df7d95c89
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// One row per class per day a Zoom file exists. A holiday has no file, so it never counts as an absence.
+expression ClassDays =
+		let
+			Days = Table.Distinct(Table.SelectColumns(ZoomRows, {"Class Key", "Track Folder", "Week Number", "Class Date"}), {"Class Key", "Class Date"}),
+			AddWeekKey = Table.AddColumn(Days, "Week Key", each [Class Key] & "|" & Text.From([Week Number]), type text)
+		in
+			AddWeekKey
+	lineageTag: db4e81aa-32d6-58c3-bb27-b5e9a2562e49
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// One row per class, with the intake named after the month of its first class. No file holds an intake name, so this is our rule.
+expression Classes =
+		let
+			Grouped = Table.Group(ClassDays, {"Class Key", "Track Folder"}, {{"First Class", each List.Min([Class Date]), type date}}),
+			AddCohort = Table.AddColumn(Grouped, "Cohort", each Date.ToText([First Class], [Format = "MMM yyyy", Culture = "en-US"]) & " intake", type text),
+			AddSort = Table.AddColumn(AddCohort, "Cohort Order", each Date.Year([First Class]) * 100 + Date.Month([First Class]), Int64.Type)
+		in
+			AddSort
+	lineageTag: f6b67233-b010-521c-a12d-3d326aa519bb
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// The Labs and Quizzes sheets of every score workbook. A sheet is chosen by its name, so changing the sheet order cannot swap labs and quizzes.
+expression ScoreSheets =
+		let
+			ScoreFiles = Table.SelectRows(Files, each [Feed] = "Scores" and [Is Usable]),
+			AddSheets = Table.AddColumn(ScoreFiles, "Sheets", each
+				Table.SelectRows(Excel.Workbook([Content], null, true), each [Kind] = "Sheet" and not [Hidden]), type table),
+			Slim = Table.SelectColumns(AddSheets, {"Class Key", "Sheets"}),
+			Expanded = Table.ExpandTableColumn(Slim, "Sheets", {"Item", "Data"}, {"Sheet", "Data"}),
+			AddType = Table.AddColumn(Expanded, "Assessment Type", each
+				let
+					Sheet = Text.Lower(Text.Trim([Sheet]))
+				in
+					if Text.StartsWith(Sheet, "lab") then "Lab" else if Text.StartsWith(Sheet, "quiz") then "Quiz" else null, type nullable text),
+			Known = Table.SelectRows(AddType, each [Assessment Type] <> null)
+		in
+			Known
+	lineageTag: 6ba5903b-7e92-5e52-8549-2006ebb8aa90
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// One row per learner, week and assessment. The week columns are turned into rows, so Week 11 needs no change here.
+expression ScoreRows =
+		let
+			AddRows = Table.AddColumn(ScoreSheets, "Rows", each
+				let
+					Sheet = fnSheet([Data])
+				in
+					if Table.HasColumns(Sheet, "email") then Table.UnpivotOtherColumns(Sheet, {"email"}, "Week", "Score As Written")
+					else #table({"email", "Week", "Score As Written"}, {}), type table),
+			Slim = Table.SelectColumns(AddRows, {"Class Key", "Assessment Type", "Rows"}),
+			Expanded = Table.ExpandTableColumn(Slim, "Rows", {"email", "Week", "Score As Written"}, {"Email", "Week", "Score As Written"}),
+			WeekColumns = Table.SelectRows(Expanded, each Text.StartsWith([Week], "week") and Text.Select([Week], {"0".."9"}) <> ""),
+			KeyedEmail = Table.TransformColumns(WeekColumns, {{"Email", fnKey, type nullable text}}),
+			WithEmail = Table.SelectRows(KeyedEmail, each [Email] <> null),
+			AddLearner = Table.AddColumn(WithEmail, "Learner Key", each [Class Key] & "|" & [Email], type text),
+			AddNumber = Table.AddColumn(AddLearner, "Week Number", each Int64.From(Text.Select([Week], {"0".."9"})), Int64.Type),
+			AddWeekKey = Table.AddColumn(AddNumber, "Week Key", each [Class Key] & "|" & Text.From([Week Number]), type text),
+			AddScore = Table.AddColumn(AddWeekKey, "Score", each try Number.From([Score As Written], "en-US") otherwise null, type nullable number)
+		in
+			AddScore
+	lineageTag: ff003892-8298-5560-98e0-eefe5f340622
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// One row per learner with an end result. The sheet is found by its headings, not by its name or position.
+expression StatusRows =
+		let
+			Needed = {"email", "graduation status", "certification status"},
+			StatusFiles = Table.SelectRows(Files, each [Feed] = "Status" and [Is Usable]),
+			AddRows = Table.AddColumn(StatusFiles, "Rows", each
+				let
+					Sheets = Table.SelectRows(Excel.Workbook([Content], null, true), each [Kind] = "Sheet" and not [Hidden]),
+					Opened = List.Transform(Sheets[Data], fnSheet),
+					Match = List.Select(Opened, each Table.HasColumns(_, Needed))
+				in
+					if List.IsEmpty(Match) then #table(Needed, {}) else Table.SelectColumns(Match{0}, Needed), type table),
+			Slim = Table.SelectColumns(AddRows, {"Class Key", "Rows"}),
+			Expanded = Table.ExpandTableColumn(Slim, "Rows", Needed, {"Email", "Graduation Status", "Certification Status"}),
+			KeyedEmail = Table.TransformColumns(Expanded, {{"Email", fnKey, type nullable text}, {"Graduation Status", fnKey, type nullable text}, {"Certification Status", fnKey, type nullable text}}),
+			WithEmail = Table.SelectRows(KeyedEmail, each [Email] <> null),
+			AddLearner = Table.AddColumn(WithEmail, "Learner Key", each [Class Key] & "|" & [Email], type text)
+		in
+			AddLearner
+	lineageTag: ca6bf228-afb6-5a2e-8277-f8ca173ae784
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// One row per class day in the participation workbooks, with the names still in one cell.
+expression RegisterDays =
+		let
+			Needed = {"date", "participants"},
+			RegisterFiles = Table.SelectRows(Files, each [Feed] = "Participation" and [Is Usable]),
+			AddRows = Table.AddColumn(RegisterFiles, "Rows", each
+				let
+					Sheets = Table.SelectRows(Excel.Workbook([Content], null, true), each [Kind] = "Sheet" and not [Hidden]),
+					Opened = List.Transform(Sheets[Data], fnSheet),
+					Match = List.Select(Opened, each Table.HasColumns(_, Needed))
+				in
+					if List.IsEmpty(Match) then #table(Needed, {}) else Table.SelectColumns(Match{0}, Needed), type table),
+			Slim = Table.SelectColumns(AddRows, {"Class Key", "Rows"}),
+			Expanded = Table.ExpandTableColumn(Slim, "Rows", Needed, {"Date As Written", "Participants"}),
+			WithDate = Table.SelectRows(Expanded, each [Date As Written] <> null),
+			AddDate = Table.AddColumn(WithDate, "Class Date", each fnDate([Date As Written]), type nullable date)
+		in
+			AddDate
+	lineageTag: 77c6ac3c-9d53-5fcd-b9e6-016dcc19d63a
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+
+/// One row per name per day. Names are matched to a learner inside the same class only. If two learners share a name we cannot tell them apart, so neither is credited and the row is counted in Data Check.
+expression RegisterNames =
+		let
+			AddNames = Table.AddColumn(RegisterDays, "Name Key", each List.Distinct(List.RemoveNulls(List.Transform(Text.Split(Text.From([Participants] ?? ""), ","), fnKey))), type list),
+			Slim = Table.SelectColumns(AddNames, {"Class Key", "Class Date", "Name Key"}),
+			Expanded = Table.ExpandListColumn(Slim, "Name Key"),
+			WithName = Table.SelectRows(Expanded, each [Name Key] <> null),
+			NameList = Table.Group(
+				Table.Distinct(Table.SelectColumns(ZoomRows, {"Class Key", "Name Key", "Learner Key"})),
+				{"Class Key", "Name Key"},
+				{{"Learner Key", each if Table.RowCount(_) = 1 then [Learner Key]{0} else null, type nullable text}}),
+			Joined = Table.NestedJoin(WithName, {"Class Key", "Name Key"}, NameList, {"Class Key", "Name Key"}, "Match", JoinKind.LeftOuter),
+			WithLearner = Table.ExpandTableColumn(Joined, "Match", {"Learner Key"})
+		in
+			WithLearner
+	lineageTag: 01d80f7d-778b-5bc0-ac0f-20e883269275
+	queryGroup: '2 Read the folders'
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

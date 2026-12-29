@@ -1,0 +1,16 @@
+{
+  "name": "Dare Careers",
+  "dataColors": [
+    "#1F4E8C",
+    "#B8500B",
+    "#2B7A62",
+    "#7A4A9E",
+    "#8A6D00",
+    "#A3324E",
+    "#4A5866",
+    "#0F7C8A"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#252423",
+  "tableAccent": "#1B2A49"
+}

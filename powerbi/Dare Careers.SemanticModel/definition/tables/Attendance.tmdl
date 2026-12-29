@@ -1,0 +1,118 @@
+/// One row per learner per class day.
+table Attendance
+	lineageTag: 24d38535-b8c1-5878-a38d-5199fe8f4f72
+
+	column 'Learner Key'
+		dataType: string
+		isHidden
+		lineageTag: e43df3d9-2490-5f32-a396-8f0c8b4d8018
+		summarizeBy: none
+		sourceColumn: Learner Key
+
+		annotation SummarizationSetBy = User
+
+	column 'Class Date'
+		dataType: dateTime
+		isHidden
+		formatString: d mmm yyyy
+		lineageTag: 9cff51e4-3201-51c9-b379-30fa77b1e01a
+		summarizeBy: none
+		sourceColumn: Class Date
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Week Key'
+		dataType: string
+		isHidden
+		lineageTag: 437d4582-ab34-541d-b751-be959b4c3959
+		summarizeBy: none
+		sourceColumn: Week Key
+
+		annotation SummarizationSetBy = User
+
+	/// The length exactly as it stands in the Zoom file, kept so any number can be traced back.
+	column 'Duration As Written'
+		dataType: string
+		isHidden
+		lineageTag: db0649f7-87d4-5f7c-81a4-ba852619fb8a
+		summarizeBy: none
+		sourceColumn: Duration As Written
+
+		annotation SummarizationSetBy = User
+
+	column Minutes
+		dataType: double
+		isHidden
+		formatString: 0
+		lineageTag: 08b1e0a7-ea06-5521-834d-420a9dd28a9b
+		summarizeBy: none
+		sourceColumn: Minutes
+
+		annotation SummarizationSetBy = User
+
+	/// Attended, Joined too short, No Zoom record, or Length not readable.
+	column Session
+		dataType: string
+		lineageTag: fb2327ab-2716-5a22-960a-d50e12c5068d
+		summarizeBy: none
+		sourceColumn: Session
+
+		annotation SummarizationSetBy = User
+
+	/// 1 when the session was longer than 30 minutes. The only place the rule is applied.
+	column Attended
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 22ae4f8a-0ee8-50be-aaab-259beeb3ead1
+		summarizeBy: none
+		sourceColumn: Attended
+
+		annotation SummarizationSetBy = User
+
+	column 'Register Taken'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 6314b89f-29fa-5439-920d-1dd34286dbec
+		summarizeBy: none
+		sourceColumn: Register Taken
+
+		annotation SummarizationSetBy = User
+
+	partition Attendance = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					// Start from who should be in class: every learner of the class, every day it met. A learner who stops joining then shows as absent instead of disappearing.
+					Learners = Table.Distinct(Table.SelectColumns(Table.Combine({
+						Table.SelectColumns(ZoomRows, {"Learner Key", "Class Key"}),
+						Table.SelectColumns(ScoreRows, {"Learner Key", "Class Key"}),
+						Table.SelectColumns(StatusRows, {"Learner Key", "Class Key"})
+					}), {"Learner Key", "Class Key"})),
+					Expected = Table.ExpandTableColumn(
+						Table.NestedJoin(ClassDays, {"Class Key"}, Learners, {"Class Key"}, "L", JoinKind.Inner), "L", {"Learner Key"}),
+					JoinZoom = Table.NestedJoin(Expected, {"Learner Key", "Class Date"}, ZoomRows, {"Learner Key", "Class Date"}, "Z", JoinKind.LeftOuter),
+					WithZoom = Table.ExpandTableColumn(JoinZoom, "Z", {"Email", "Duration As Written", "Minutes"}, {"Zoom Email", "Duration As Written", "Minutes"}),
+					// Marked before the join and expanded in one go. Testing the joined table row by row was much slower: see outputs/refresh_check.md.
+					RegisterDates = Table.AddColumn(Table.Distinct(Table.SelectColumns(RegisterDays, {"Class Key", "Class Date"})), "Register Found", each 1, Int64.Type),
+					JoinRegister = Table.NestedJoin(WithZoom, {"Class Key", "Class Date"}, RegisterDates, {"Class Key", "Class Date"}, "R", JoinKind.LeftOuter),
+					WithRegister = Table.ExpandTableColumn(JoinRegister, "R", {"Register Found"}),
+					AddRegister = Table.AddColumn(WithRegister, "Register Taken", each [Register Found] ?? 0, Int64.Type),
+					// The one place the thirty-minute rule is applied. More than 30, so exactly 30 is not attended.
+					AddSession = Table.AddColumn(AddRegister, "Session", each
+						if [Zoom Email] = null then "No Zoom record"
+						else if [Minutes] = null then "Length not readable"
+						else if [Minutes] > AttendedOverMinutes then "Attended"
+						else "Joined, too short", type text),
+					AddAttended = Table.AddColumn(AddSession, "Attended", each
+						if [Session] = "Length not readable" then null else if [Session] = "Attended" then 1 else 0, Int64.Type),
+					Kept = Table.SelectColumns(AddAttended, {"Learner Key", "Class Date", "Week Key", "Duration As Written", "Minutes", "Session", "Attended", "Register Taken"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"Minutes", type number}, {"Duration As Written", type text}})
+				in
+					Typed
+
+	annotation PBI_ResultType = Table

@@ -1,0 +1,125 @@
+/// One row per calendar day, whole years. Marked as the date table.
+table Date
+	lineageTag: ff11466f-5487-58da-b2b5-97bf26092f1e
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: d mmm yyyy
+		lineageTag: 706b86b3-b5f8-5909-97d4-b28fff64085f
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 1ace19f1-4077-5ca4-b6ea-866b5c225475
+		summarizeBy: none
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = User
+
+	column 'Month Number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 56f9bea2-7c6a-5737-91ca-a1d950f86b97
+		summarizeBy: none
+		sourceColumn: Month Number
+
+		annotation SummarizationSetBy = User
+
+	column Month
+		dataType: string
+		lineageTag: 81f12094-e060-528d-8f43-611cae48ae45
+		summarizeBy: none
+		sourceColumn: Month
+		sortByColumn: 'Month Number'
+
+		annotation SummarizationSetBy = User
+
+	column 'Week Starting'
+		dataType: dateTime
+		formatString: d mmm yyyy
+		lineageTag: edfb1c1a-f4c5-53a8-82f9-a7074d9efbd4
+		summarizeBy: none
+		sourceColumn: Week Starting
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Weekday
+		dataType: string
+		lineageTag: 722cd287-9ec0-55b8-a561-ac998b92842b
+		summarizeBy: none
+		sourceColumn: Weekday
+		sortByColumn: 'Weekday Number'
+
+		annotation SummarizationSetBy = User
+
+	column 'Weekday Number'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a141016e-383d-5182-a53a-b499c404bab0
+		summarizeBy: none
+		sourceColumn: Weekday Number
+
+		annotation SummarizationSetBy = User
+
+	/// Yes when at least one track had a class.
+	column 'Class Day'
+		dataType: string
+		lineageTag: 393399d7-5524-54f1-a907-b9ce5343015f
+		summarizeBy: none
+		sourceColumn: Class Day
+
+		annotation SummarizationSetBy = User
+
+	hierarchy Calendar
+		lineageTag: df75397c-92c0-5bda-965a-cc1e355c6ba0
+
+		level Year
+			lineageTag: b56a7f0d-ca89-5366-bcef-0d0474f6f1e1
+			column: Year
+
+		level Month
+			lineageTag: a1b83c05-41bd-5286-8076-d318bc48aedc
+			column: Month
+
+		level 'Week Starting'
+			lineageTag: 72e862b5-2080-5aa2-b86c-c4f2b229f5bb
+			column: 'Week Starting'
+
+		level Date
+			lineageTag: 3dc940ab-8be0-5ee4-affb-56130e22ef96
+			column: Date
+
+	partition Date = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					ClassDates = List.Buffer(List.Distinct(ClassDays[Class Date])),
+					// Whole years, because the time functions expect complete years.
+					FirstDay = #date(Date.Year(List.Min(ClassDates)), 1, 1),
+					LastDay = #date(Date.Year(List.Max(ClassDates)), 12, 31),
+					Days = List.Dates(FirstDay, Duration.Days(LastDay - FirstDay) + 1, #duration(1, 0, 0, 0)),
+					AsTable = Table.FromList(Days, Splitter.SplitByNothing(), type table [Date = date]),
+					AddYear = Table.AddColumn(AsTable, "Year", each Date.Year([Date]), Int64.Type),
+					AddMonthNumber = Table.AddColumn(AddYear, "Month Number", each Date.Month([Date]), Int64.Type),
+					AddMonth = Table.AddColumn(AddMonthNumber, "Month", each Date.ToText([Date], [Format = "MMMM", Culture = "en-US"]), type text),
+					AddMonday = Table.AddColumn(AddMonth, "Week Starting", each fnMonday([Date]), type date),
+					AddWeekday = Table.AddColumn(AddMonday, "Weekday", each Date.ToText([Date], [Format = "dddd", Culture = "en-US"]), type text),
+					AddWeekdayNumber = Table.AddColumn(AddWeekday, "Weekday Number", each Date.DayOfWeek([Date], Day.Monday) + 1, Int64.Type),
+					AddClassDay = Table.AddColumn(AddWeekdayNumber, "Class Day", each if List.Contains(ClassDates, [Date]) then "Yes" else "No", type text)
+				in
+					AddClassDay
+
+	annotation PBI_ResultType = Table

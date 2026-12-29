@@ -1,0 +1,129 @@
+/// One row per learner. Built from the Zoom, score and status files together, so it also works while an intake is still running.
+table Learner
+	lineageTag: 5f0cd81c-f209-5c0c-b8fa-4f4b113aed6f
+
+	column 'Learner Key'
+		dataType: string
+		isHidden
+		lineageTag: 5b7eb14e-59b9-5176-90d9-c65dd269b814
+		summarizeBy: none
+		sourceColumn: Learner Key
+
+		annotation SummarizationSetBy = User
+
+	/// Name as the trainers write it.
+	column Learner
+		dataType: string
+		lineageTag: 76fcf6ee-e433-5787-b0fd-7370eca206cb
+		summarizeBy: none
+		sourceColumn: Learner
+
+		annotation SummarizationSetBy = User
+
+	column Email
+		dataType: string
+		lineageTag: a4cd3b24-a3e6-5e5d-9504-019920b17ab2
+		summarizeBy: none
+		sourceColumn: Email
+
+		annotation SummarizationSetBy = User
+
+	/// Named after the month of the first class. No file records an intake name, so this is our rule.
+	column Cohort
+		dataType: string
+		lineageTag: b7395b0b-a5e6-5023-b33e-3f00d37d7715
+		summarizeBy: none
+		sourceColumn: Cohort
+		sortByColumn: 'Cohort Order'
+
+		annotation SummarizationSetBy = User
+
+	column 'Cohort Order'
+		dataType: int64
+		isHidden
+		lineageTag: e8fcb6f6-1e59-5b24-ada8-7e69dec467ac
+		summarizeBy: none
+		sourceColumn: Cohort Order
+
+		annotation SummarizationSetBy = User
+
+	column 'Track Folder'
+		dataType: string
+		isHidden
+		lineageTag: 8255967c-b140-50ad-9ab3-184653d2e82d
+		summarizeBy: none
+		sourceColumn: Track Folder
+
+		annotation SummarizationSetBy = User
+
+	column Graduation
+		dataType: string
+		lineageTag: ca48b79b-e4ae-5ad2-bf05-1bc987edd056
+		summarizeBy: none
+		sourceColumn: Graduation
+
+		annotation SummarizationSetBy = User
+
+	column Certification
+		dataType: string
+		lineageTag: a4fe7632-1663-5637-acd6-65c88d99457d
+		summarizeBy: none
+		sourceColumn: Certification
+
+		annotation SummarizationSetBy = User
+
+	/// Certified, Graduated not certified, or Did not graduate. The files never say who dropped out.
+	column Status
+		dataType: string
+		lineageTag: ce772d16-e96f-562b-ba08-290d816be7f1
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = User
+
+	partition Learner = m
+		mode: import
+		queryGroup: '3 Tables'
+		source =
+				let
+					// The list of learners comes from three feeds together. The status file only exists at the end of an intake, so relying on it alone would leave a running intake empty.
+					Everyone = Table.Distinct(Table.Combine({
+						Table.SelectColumns(ZoomRows, {"Learner Key", "Class Key", "Email"}),
+						Table.SelectColumns(ScoreRows, {"Learner Key", "Class Key", "Email"}),
+						Table.SelectColumns(StatusRows, {"Learner Key", "Class Key", "Email"})
+					}), {"Learner Key"}),
+					// Names exist only in the Zoom files. Use the spelling seen most often.
+					Names = Table.Group(ZoomRows, {"Learner Key"}, {{"Name", each List.Mode([Name]), type text}}),
+					JoinNames = Table.NestedJoin(Everyone, {"Learner Key"}, Names, {"Learner Key"}, "Names", JoinKind.LeftOuter),
+					WithNames = Table.ExpandTableColumn(JoinNames, "Names", {"Name"}),
+					Results = Table.Distinct(StatusRows, {"Learner Key"}),
+					JoinStatus = Table.NestedJoin(WithNames, {"Learner Key"}, Results, {"Learner Key"}, "Results", JoinKind.LeftOuter),
+					WithStatus = Table.ExpandTableColumn(JoinStatus, "Results", {"Graduation Status", "Certification Status"}),
+					JoinClass = Table.NestedJoin(WithStatus, {"Class Key"}, Classes, {"Class Key"}, "Class", JoinKind.LeftOuter),
+					WithClass = Table.ExpandTableColumn(JoinClass, "Class", {"Cohort", "Cohort Order"}),
+					AddTrack = Table.AddColumn(WithClass, "Track Folder", each Text.AfterDelimiter([Class Key], "|"), type text),
+					FillCohort = Table.ReplaceValue(Table.ReplaceValue(AddTrack, null, "No classes yet", Replacer.ReplaceValue, {"Cohort"}), null, 999999, Replacer.ReplaceValue, {"Cohort Order"}),
+					AddGraduation = Table.AddColumn(FillCohort, "Graduation", each
+						if [Graduation Status] = null then "Not recorded yet"
+						else if [Graduation Status] = "graduate" then "Graduated"
+						else if [Graduation Status] = "non graduate" then "Did not graduate"
+						else "Not understood: " & [Graduation Status], type text),
+					AddCertification = Table.AddColumn(AddGraduation, "Certification", each
+						if [Certification Status] = null then "Not recorded yet"
+						else if [Certification Status] = "certified" then "Certified"
+						else if [Certification Status] = "not certified" then "Not certified"
+						else "Not understood: " & [Certification Status], type text),
+					// Every certified learner is also a graduate in this data, so one status covers both results.
+					AddStatus = Table.AddColumn(AddCertification, "Status", each
+						if [Graduation] = "Graduated" then (if [Certification] = "Certified" then "Certified" else "Graduated, not certified")
+						else [Graduation], type text),
+					// Two learners with one name would look like one person in a list, so the email is added to tell them apart.
+					NameCounts = Table.Group(AddStatus, {"Name"}, {{"Same Name", Table.RowCount, Int64.Type}}),
+					JoinCounts = Table.ExpandTableColumn(Table.NestedJoin(AddStatus, {"Name"}, NameCounts, {"Name"}, "Counts", JoinKind.LeftOuter), "Counts", {"Same Name"}),
+					AddLearner = Table.AddColumn(JoinCounts, "Learner", each if [Name] = null then [Email] else if [Same Name] = 1 then [Name] else [Name] & " (" & [Email] & ")", type text),
+					Kept = Table.SelectColumns(AddLearner, {"Learner Key", "Learner", "Email", "Cohort", "Cohort Order", "Track Folder", "Graduation", "Certification", "Status"}),
+					Typed = Table.TransformColumnTypes(Kept, {{"Email", type text}, {"Cohort", type text}, {"Cohort Order", Int64.Type}})
+				in
+					Typed
+
+	annotation PBI_ResultType = Table
