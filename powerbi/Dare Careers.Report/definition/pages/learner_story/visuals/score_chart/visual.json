@@ -190,6 +190,13 @@
       "lineStyles": [
         {
           "properties": {
+            "strokeShow": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
             "showMarker": {
               "expr": {
                 "Literal": {

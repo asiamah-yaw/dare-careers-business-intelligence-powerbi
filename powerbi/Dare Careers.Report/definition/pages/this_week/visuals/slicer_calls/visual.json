@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
   "name": "slicer_calls",
   "position": {
-    "x": 878,
+    "x": 798,
     "y": 54,
     "z": 7000,
     "height": 62,
-    "width": 220,
+    "width": 210,
     "tabOrder": 7000
   },
   "visual": {

@@ -6,7 +6,7 @@
     "y": 10,
     "z": 0,
     "height": 36,
-    "width": 44,
+    "width": 170,
     "tabOrder": 0
   },
   "visual": {
@@ -19,6 +19,13 @@
               "expr": {
                 "Literal": {
                   "Value": "'back'"
+                }
+              }
+            },
+            "placement": {
+              "expr": {
+                "Literal": {
+                  "Value": "'left'"
                 }
               }
             }
@@ -45,7 +52,7 @@
             "show": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
                 }
               }
             }
@@ -56,7 +63,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "' '"
+                  "Value": "'Back (Ctrl+click)'"
                 }
               }
             },
