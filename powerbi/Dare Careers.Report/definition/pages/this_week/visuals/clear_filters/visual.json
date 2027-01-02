@@ -6,7 +6,7 @@
     "y": 66,
     "z": 8000,
     "height": 38,
-    "width": 190,
+    "width": 130,
     "tabOrder": 8000
   },
   "visual": {
@@ -63,7 +63,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Clear filters (Ctrl+click)'"
+                  "Value": "'Clear filters'"
                 }
               }
             },
@@ -196,7 +196,7 @@
             "tooltip": {
               "expr": {
                 "Literal": {
-                  "Value": "'Clear every filter on this page'"
+                  "Value": "'Clear every filter on this page. In Power BI Desktop, hold Ctrl and click'"
                 }
               }
             }
@@ -209,7 +209,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Clear every filter on this page'"
+                  "Value": "'Clear every filter on this page. In Power BI Desktop, hold Ctrl and click'"
                 }
               }
             }
