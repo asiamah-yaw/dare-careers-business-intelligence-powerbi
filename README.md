@@ -17,7 +17,7 @@ You need Windows and Power BI Desktop (free). Built with version 2.161, December
 
 ## Check the numbers
 
-The recount reads the trainers' files directly and does not use the report. Later it is compared with the report, figure by figure.
+The recount reads the trainers' files directly and does not use the report. It is then compared with the report, figure by figure.
 
 You need:
 
@@ -32,6 +32,8 @@ py checks/recount.py "data/Module 7 Data"
 
 The second line tries the rules on made-up rows. The third writes the results to [outputs/recount.md](outputs/recount.md), totals only.
 
+To compare the report with the recount, run [checks/figures.dax](checks/figures.dax) in Desktop's DAX query view, save the result as `outputs/powerbi_numbers.csv`, then run `py checks/compare.py`. The result is in [outputs/comparison.md](outputs/comparison.md).
+
 **Main number so far:** 6,585 of 7,000 learner-days count as attended, which means more than 30 minutes in the session.
 
 ## Status
@@ -40,7 +42,8 @@ The second line tries the rules on made-up rows. The third writes the results to
 |---|---|
 | Recount script | Run on the shipped files |
 | Folder reading, tables and date table | Refreshed in Power BI Desktop. Totals match the recount |
-| Calculations and report pages | Not in the repository yet |
+| Calculations, first page, learner page and data checks page | Refreshed in Power BI Desktop. All 90 figures match the recount |
+| Board, unusual weeks and changes pages | Not in the repository yet |
 
 ## Use of AI
 
