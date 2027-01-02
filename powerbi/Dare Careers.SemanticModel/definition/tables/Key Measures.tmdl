@@ -1,0 +1,595 @@
+/// Every calculation in the report, grouped in folders.
+table 'Key Measures'
+	lineageTag: c23e096c-34c1-595e-a3c0-c61cccfb9da1
+
+	/// Number of learners in the current selection.
+	measure Learners =
+			COUNTROWS ( Learner )
+		formatString: 0
+		displayFolder: 1 Headline
+		lineageTag: 123391a1-62e8-5a42-9c8b-f8de807e9cce
+
+	/// Learner-days with more than 30 minutes in the session.
+	measure 'Attended Days' =
+			SUM ( Attendance[Attended] )
+		formatString: #,0
+		displayFolder: 1 Headline
+		lineageTag: 4556e0f0-b350-5316-a624-87d4d28f1ef6
+
+	/// Learner-days on which a class was held, whether or not the learner joined.
+	measure 'Class Days Expected' =
+			COUNTROWS ( Attendance )
+		formatString: #,0
+		displayFolder: 1 Headline
+		lineageTag: c5f2d994-f126-5b9d-b8f3-b3695d9cf017
+
+	/// Attended days as a share of class days. Days whose length could not be read are left out, not counted as absent.
+	measure 'Attendance Rate' =
+			DIVIDE ( [Attended Days] + 0, COUNT ( Attendance[Attended] ) )
+		formatString: 0.0%
+		displayFolder: 1 Headline
+		lineageTag: 44dcc367-b7fe-5516-b7c0-b33f1083d546
+
+	/// Learner-days on which the trainer's register names the learner.
+	measure 'Participation Days' =
+			COUNTROWS ( Participation )
+		formatString: #,0
+		displayFolder: 1 Headline
+		lineageTag: fa136728-a573-572f-b270-0004a318b3bc
+
+	/// Days the learner took part, as a share of class days that have a register.
+	measure 'Participation Rate' =
+			DIVIDE ( [Participation Days] + 0, SUM ( Attendance[Register Taken] ) )
+		formatString: 0.0%
+		displayFolder: 1 Headline
+		lineageTag: de2ab4da-9912-5dee-a87a-e1f9d8ebb1a7
+
+	/// Average of all lab and quiz scores, each score counted once.
+	measure 'Average Score' =
+			AVERAGE ( Assessment[Score] )
+		formatString: 0.0
+		displayFolder: 1 Headline
+		lineageTag: 608b51d4-ec0d-5c16-b746-3da01431f96e
+
+	/// Average weekly lab score.
+	measure 'Average Lab Score' =
+			CALCULATE ( [Average Score], KEEPFILTERS ( Assessment[Assessment Type] = "Lab" ) )
+		formatString: 0.0
+		displayFolder: 1 Headline
+		lineageTag: b4a59ff8-958f-5908-9ead-8f8b9826b63f
+
+	/// Average weekly quiz score.
+	measure 'Average Quiz Score' =
+			CALCULATE ( [Average Score], KEEPFILTERS ( Assessment[Assessment Type] = "Quiz" ) )
+		formatString: 0.0
+		displayFolder: 1 Headline
+		lineageTag: 270c54a7-5980-55bc-887c-c4fb61c2cdea
+
+	/// Average minutes per Zoom session.
+	measure 'Average Minutes' =
+			AVERAGE ( Attendance[Minutes] )
+		formatString: 0
+		displayFolder: 1 Headline
+		lineageTag: 2fb3b13f-708b-5591-816c-924d4fcd79d9
+
+	/// Learner-days with 30 minutes or less in Zoom where the register still names the learner.
+	measure 'Took Part Without Attending' =
+			COUNTROWS (
+				INTERSECT (
+					SELECTCOLUMNS ( FILTER ( Attendance, Attendance[Attended] = 0 ), "L", Attendance[Learner Key], "D", Attendance[Class Date] ),
+					SELECTCOLUMNS ( Participation, "L", Participation[Learner Key], "D", Participation[Class Date] )
+				)
+			) + 0
+		formatString: #,0
+		displayFolder: 1 Headline
+		lineageTag: ca7de830-0f37-5317-b7c2-8093cb76728e
+
+	/// Learners whose end result is in the status file.
+	measure 'Results Recorded' =
+			CALCULATE ( [Learners], KEEPFILTERS ( Learner[Graduation] <> "Not recorded yet" ) )
+		formatString: 0
+		displayFolder: 2 Results
+		lineageTag: af7051d3-84ae-5e70-b156-2da9cffd2302
+
+	/// Learners recorded as graduated.
+	measure Graduates =
+			CALCULATE ( [Learners], KEEPFILTERS ( Learner[Graduation] = "Graduated" ) ) + 0
+		formatString: 0
+		displayFolder: 2 Results
+		lineageTag: 63e8b80e-2100-5fcf-8737-771ec2819da8
+
+	/// Learners recorded as certified. All of them are also graduates.
+	measure 'Certified Learners' =
+			CALCULATE ( [Learners], KEEPFILTERS ( Learner[Certification] = "Certified" ) ) + 0
+		formatString: 0
+		displayFolder: 2 Results
+		lineageTag: 6621004d-09db-5cd2-9a44-02fd66a4231e
+
+	/// Learners recorded as non graduate. The files do not say whether they left early or finished and failed.
+	measure 'Learners Who Did Not Graduate' =
+			CALCULATE ( [Learners], KEEPFILTERS ( Learner[Graduation] = "Did not graduate" ) ) + 0
+		formatString: 0
+		displayFolder: 2 Results
+		lineageTag: aa4d35f4-b722-557f-9159-41b76748d42b
+
+	/// Graduates as a share of learners with a recorded result.
+	measure 'Graduation Rate' =
+			DIVIDE ( [Graduates], [Results Recorded] )
+		formatString: 0.0%
+		displayFolder: 2 Results
+		lineageTag: 97edfc48-c258-51c6-8592-94adc58bbc39
+
+	/// Certified learners as a share of all learners with a recorded result, not of graduates only.
+	measure 'Certification Rate' =
+			DIVIDE ( [Certified Learners], [Results Recorded] )
+		formatString: 0.0%
+		displayFolder: 2 Results
+		lineageTag: 6bf84b74-2656-5023-bc69-46f26e0c41c5
+
+	/// The nearest thing to a dropout rate the files allow. Dropping out itself is never recorded.
+	measure 'Did Not Graduate Rate' =
+			DIVIDE ( [Learners Who Did Not Graduate], [Results Recorded] )
+		formatString: 0.0%
+		displayFolder: 2 Results
+		lineageTag: 431fa06c-f7df-54e1-a7a2-22413d01adf5
+
+	/// How many weeks back the call list looks.
+	measure 'Rule: Weeks Looked At' =
+			3
+		formatString: 0
+		displayFolder: 3 Call list rule
+		lineageTag: fc47d8c6-5e6a-5bc9-ac2d-48caad54ee98
+
+	/// A learner has low attendance below this share of classes. Over 15 days it means 11 or fewer.
+	measure 'Rule: Attendance Below' =
+			0.75
+		formatString: 0%
+		displayFolder: 3 Call list rule
+		lineageTag: 6aebe0bf-7201-5e80-8e55-14b7e863371c
+
+	/// A learner has low participation below this share of days. Over 15 days it means 12 or fewer.
+	measure 'Rule: Participation Below' =
+			0.85
+		formatString: 0%
+		displayFolder: 3 Call list rule
+		lineageTag: afd7c2e3-2958-5d74-864d-233897371fe4
+
+	/// A learner has low scores when the average lab and quiz score is below this.
+	measure 'Rule: Score Below' =
+			40
+		formatString: 0
+		displayFolder: 3 Call list rule
+		lineageTag: e82ccd51-02c3-555a-8ab2-92db8e9e623f
+
+	/// How many of the three signs must be low before a learner is on the list.
+	measure 'Rule: Signs Needed' =
+			2
+		formatString: 0
+		displayFolder: 3 Call list rule
+		lineageTag: 92b8f99c-d196-52a3-a5e8-9d840e77c000
+
+	/// Monday of the latest week with a class file, whatever is selected.
+	measure 'Last Class Week' =
+			VAR LastDay = CALCULATE ( MAX ( Attendance[Class Date] ), REMOVEFILTERS () )
+			RETURN LastDay - WEEKDAY ( LastDay, 3 )
+		formatString: d mmm yyyy
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: d29e16c5-1a27-5a8c-b0c3-6e86751fdfff
+
+	/// The week the call list is for: the week picked, or the latest week if none is picked.
+	measure 'As At Week' =
+			MIN ( MAX ( 'Week'[Week Starting] ), [Last Class Week] )
+		formatString: d mmm yyyy
+		displayFolder: 4 Call list
+		lineageTag: 65c53a79-1e5a-58cb-bdac-c9888c6f15f7
+
+	/// The class week before the one shown.
+	measure 'Week Before' =
+			VAR ThisWeek = [As At Week]
+			RETURN CALCULATE ( MAX ( 'Week'[Week Starting] ), FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] < ThisWeek ) )
+		formatString: d mmm yyyy
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: e5c1b9c9-0bc9-5edb-9b7c-71bcbddb6825
+
+	/// Weeks of classes this learner has had up to the week shown. With fewer than three, nobody is judged.
+	measure 'Weeks Of Evidence' =
+			VAR ThisWeek = [As At Week]
+			RETURN CALCULATE ( DISTINCTCOUNT ( Attendance[Week Key] ), FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] <= ThisWeek ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: edac8037-cd2e-5409-b0c1-af0cca49ed65
+
+	/// Days attended in the last three weeks.
+	measure 'Recent Days Attended' =
+			VAR LastWeek = [As At Week]
+			VAR FirstWeek = LastWeek - 7 * ( [Rule: Weeks Looked At] - 1 )
+			RETURN CALCULATE ( [Attended Days], FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] >= FirstWeek && 'Week'[Week Starting] <= LastWeek ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: 391290e6-00bf-5eee-8268-088facb0d505
+
+	/// Class days with a readable session length in the last three weeks.
+	measure 'Recent Class Days' =
+			VAR LastWeek = [As At Week]
+			VAR FirstWeek = LastWeek - 7 * ( [Rule: Weeks Looked At] - 1 )
+			RETURN CALCULATE ( COUNT ( Attendance[Attended] ), FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] >= FirstWeek && 'Week'[Week Starting] <= LastWeek ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: bc6bce74-21e1-5f6e-ae1d-ce865ce9482b
+
+	/// Days the register names the learner in the last three weeks.
+	measure 'Recent Days Taken Part' =
+			VAR LastWeek = [As At Week]
+			VAR FirstWeek = LastWeek - 7 * ( [Rule: Weeks Looked At] - 1 )
+			RETURN CALCULATE ( [Participation Days], FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] >= FirstWeek && 'Week'[Week Starting] <= LastWeek ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: f187ee57-6ebd-5c5f-9bd4-80d62db13015
+
+	/// Class days with a register in the last three weeks.
+	measure 'Recent Register Days' =
+			VAR LastWeek = [As At Week]
+			VAR FirstWeek = LastWeek - 7 * ( [Rule: Weeks Looked At] - 1 )
+			RETURN CALCULATE ( SUM ( Attendance[Register Taken] ), FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] >= FirstWeek && 'Week'[Week Starting] <= LastWeek ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: c03bea92-721a-5103-90eb-b6d0f0e09424
+
+	/// Average lab and quiz score over the last three weeks.
+	measure 'Recent Average Score' =
+			VAR LastWeek = [As At Week]
+			VAR FirstWeek = LastWeek - 7 * ( [Rule: Weeks Looked At] - 1 )
+			RETURN CALCULATE ( [Average Score], FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] >= FirstWeek && 'Week'[Week Starting] <= LastWeek ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: 7c550e02-caf7-529b-b8ca-ccde758b8c5b
+
+	/// Share of classes attended in the last three weeks.
+	measure 'Recent Attendance Rate' =
+			DIVIDE ( [Recent Days Attended] + 0, [Recent Class Days] )
+		formatString: 0%
+		displayFolder: 4 Call list
+		lineageTag: cf23f6f6-1664-5005-a460-6af7524ca131
+
+	/// Share of register days the learner took part in the last three weeks.
+	measure 'Recent Participation Rate' =
+			DIVIDE ( [Recent Days Taken Part] + 0, [Recent Register Days] )
+		formatString: 0%
+		displayFolder: 4 Call list
+		lineageTag: c42a46e6-4447-5a01-8652-35c0f6003a01
+
+	/// 1 when recent attendance is below the rule.
+	measure 'Low Attendance' =
+			VAR ThisRate = [Recent Attendance Rate]
+			RETURN IF ( NOT ISBLANK ( ThisRate ) && ThisRate < [Rule: Attendance Below], 1, 0 )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: 9ec3ba87-fd8e-5c69-9c6b-4c9e575d7d3e
+
+	/// 1 when recent participation is below the rule.
+	measure 'Low Participation' =
+			VAR ThisRate = [Recent Participation Rate]
+			RETURN IF ( NOT ISBLANK ( ThisRate ) && ThisRate < [Rule: Participation Below], 1, 0 )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: df7435b3-1fee-5f2a-9ebb-7ce353b68c4e
+
+	/// 1 when the recent average score is below the rule.
+	measure 'Low Scores' =
+			VAR ThisScore = [Recent Average Score]
+			RETURN IF ( NOT ISBLANK ( ThisScore ) && ThisScore < [Rule: Score Below], 1, 0 )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: b9a1308f-591b-51e9-9ea7-292ab12fe796
+
+	/// How many of the three signs are low: attendance, participation, scores. Blank when no learner is in the selection, so a table does not repeat a learner under other tracks.
+	measure 'Signs Low' =
+			IF ( NOT ISEMPTY ( Learner ), [Low Attendance] + [Low Participation] + [Low Scores] )
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: 0e706845-8633-51df-85ca-b03f89f4a2a0
+
+	/// 1 when the learner should get a call this week: at least two of attendance, participation and scores are low over three weeks. It is a worklist. It does not predict who will drop out, and it could not be tested against results.
+	measure 'On Call List' =
+			IF (
+				HASONEVALUE ( Learner[Learner Key] ),
+				IF ( [Weeks Of Evidence] >= [Rule: Weeks Looked At] && [Signs Low] >= [Rule: Signs Needed], 1, 0 )
+			)
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: 54f668a7-5b20-5738-b2e1-6820ac4e834b
+
+	/// Number of learners on the call list for the week shown.
+	measure 'Learners To Call' =
+			COUNTROWS ( FILTER ( Learner, [On Call List] = 1 ) ) + 0
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: b9f3c2da-f6d2-5757-88eb-6810c4334629
+
+	/// How far the low signs are below their limits, added up. 0 means nothing is low, 3 is the worst possible. The three signs count equally. Used only to order the list.
+	measure Seriousness =
+			[Low Attendance] * DIVIDE ( [Rule: Attendance Below] - [Recent Attendance Rate], [Rule: Attendance Below] )
+				+ [Low Participation] * DIVIDE ( [Rule: Participation Below] - [Recent Participation Rate], [Rule: Participation Below] )
+				+ [Low Scores] * DIVIDE ( [Rule: Score Below] - [Recent Average Score], [Rule: Score Below] )
+		formatString: 0.00
+		displayFolder: 4 Call list
+		lineageTag: 3fb51e5c-fed0-5a4b-b4c8-33d07fbac92c
+
+	/// 1 is the most serious case among the learners selected. Picking a track gives that track its own order.
+	measure 'Place In List' =
+			IF (
+				[On Call List] = 1,
+				RANKX ( FILTER ( ALLSELECTED ( Learner ), [On Call List] = 1 ), [Seriousness], , DESC, SKIP )
+			)
+		formatString: 0
+		displayFolder: 4 Call list
+		lineageTag: 1c7c3d07-4f45-5150-9e9d-43ef98824bac
+
+	/// How many calls the team can make: the number picked on the page, or 10 if none is picked.
+	measure 'Calls This Week' =
+			SELECTEDVALUE ( 'Calls A Week'[Calls A Week], 10 )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: fe2b9d33-e62f-5f5b-8e2f-2f06ebfbfb0f
+
+	/// 1 when the learner's place in the list fits in the number of calls the team can make.
+	measure 'Call First' =
+			VAR Place = [Place In List]
+			RETURN IF ( NOT ISBLANK ( Place ) && Place <= [Calls This Week], 1, 0 )
+		formatString: 0
+		isHidden
+		displayFolder: 4 Call list
+		lineageTag: b3b8de30-0945-5989-afb5-7dba135635c0
+
+	/// Says in words why the learner is, or is not, on the call list.
+	measure Why =
+			VAR Attended = "attended " & ( [Recent Days Attended] + 0 ) & " of " & [Recent Class Days] & " classes"
+			VAR TookPart = "took part on " & ( [Recent Days Taken Part] + 0 ) & " of " & [Recent Register Days] & " days"
+			VAR Scored = IF ( ISBLANK ( [Recent Average Score] ), "no scores yet", "average score " & FORMAT ( [Recent Average Score], "0" ) )
+			VAR Signs = { ( 1, Attended, [Low Attendance] ), ( 2, TookPart, [Low Participation] ), ( 3, Scored, [Low Scores] ) }
+			VAR LowOnes = CONCATENATEX ( FILTER ( Signs, [Value3] = 1 ), [Value2], ", ", [Value1] )
+			VAR FineOnes = CONCATENATEX ( FILTER ( Signs, [Value3] = 0 ), [Value2], ", ", [Value1] )
+			RETURN
+				IF (
+					HASONEVALUE ( Learner[Learner Key] ),
+					SWITCH (
+						TRUE (),
+						ISBLANK ( [Recent Class Days] ), "No classes in these three weeks",
+						[Weeks Of Evidence] < [Rule: Weeks Looked At], "Too early to judge: fewer than " & [Rule: Weeks Looked At] & " weeks of classes",
+						[On Call List] = 1, "Low: " & LowOnes & IF ( LowOnes <> "" && FineOnes <> "", ". Fine: " & FineOnes ),
+						[Signs Low] = 0, "Not on the list. Nothing is low: " & FineOnes,
+						"Not on the list. Only one sign is low: " & LowOnes & ". Fine: " & FineOnes
+					)
+				)
+		displayFolder: 4 Call list
+		lineageTag: 614332e3-ddcb-5f4e-83f3-e97a94a41f6c
+
+	/// 1 when the learner was on the list the week before.
+	measure 'Was On Call List' =
+			VAR LastTime = [Week Before]
+			RETURN IF ( NOT ISBLANK ( LastTime ), CALCULATE ( [On Call List], FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] = LastTime ) ) )
+		formatString: 0
+		isHidden
+		displayFolder: 5 Changes since last week
+		lineageTag: bbbeb1d5-0b05-5a9b-86d9-4c0c632c9272
+
+	/// New this week, still on the list, or came off since the week before.
+	measure Change =
+			VAR IsOn = [On Call List]
+			VAR WasOn = [Was On Call List]
+			RETURN
+				SWITCH (
+					TRUE (),
+					IsOn = 1 && WasOn = 1, "Still on the list",
+					IsOn = 1, "New this week",
+					WasOn = 1, "Came off"
+				)
+		displayFolder: 5 Changes since last week
+		lineageTag: e741b071-e16c-54eb-a88c-48f578ee5fbd
+
+	/// Learners on the list this week who were not on it the week before.
+	measure 'New On List' =
+			COUNTROWS ( FILTER ( Learner, [Change] = "New this week" ) ) + 0
+		formatString: 0
+		displayFolder: 5 Changes since last week
+		lineageTag: d79588c1-d6ec-556e-94d9-d1fd96cfd9eb
+
+	/// Learners on the list both weeks.
+	measure 'Still On List' =
+			COUNTROWS ( FILTER ( Learner, [Change] = "Still on the list" ) ) + 0
+		formatString: 0
+		displayFolder: 5 Changes since last week
+		lineageTag: 50f2150f-72e9-54a9-846f-d0b97eafe5be
+
+	/// Learners on the list the week before who are not on it now.
+	measure 'Came Off List' =
+			COUNTROWS ( FILTER ( Learner, [Change] = "Came off" ) ) + 0
+		formatString: 0
+		displayFolder: 5 Changes since last week
+		lineageTag: 3ce1ed02-b340-5454-9a10-9cd897e59d75
+
+	/// Total weeks this learner has been on the list, up to the week shown.
+	measure 'Weeks On List' =
+			VAR ThisWeek = [As At Week]
+			VAR WeeksSoFar = CALCULATETABLE ( VALUES ( 'Week'[Week Starting] ), FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] <= ThisWeek ) )
+			RETURN
+				IF (
+					HASONEVALUE ( Learner[Learner Key] ),
+					SUMX (
+						WeeksSoFar,
+						VAR OneWeek = 'Week'[Week Starting]
+						RETURN CALCULATE ( [On Call List], FILTER ( ALL ( 'Week' ), 'Week'[Week Starting] = OneWeek ) )
+					)
+				)
+		formatString: 0
+		displayFolder: 5 Changes since last week
+		lineageTag: ed51bcf0-11b3-5bbf-b49f-08ea7228776a
+
+	/// How many points below its own usual level a track must fall before the week is shown. In a track of 40, chance alone moves a weekly average score by about 5 points.
+	measure 'Rule: Unusual Drop' =
+			8
+		formatString: 0
+		displayFolder: 6 Unusual weeks
+		lineageTag: 458715ef-616d-512b-a229-cdd7b1726983
+
+	/// The chosen measure for the week, in points out of 100.
+	measure 'Measure Value' =
+			SWITCH (
+				SELECTEDVALUE ( 'Unusual Measure'[Measure] ),
+				"Attendance", 100 * [Attendance Rate],
+				"Participation", 100 * [Participation Rate],
+				"Lab score", [Average Lab Score],
+				"Quiz score", [Average Quiz Score]
+			)
+		formatString: 0
+		isHidden
+		displayFolder: 6 Unusual weeks
+		lineageTag: 115a7cf3-d76d-5e3b-96f8-f297c5edb420
+
+	/// The average of all the track's other weeks.
+	measure 'Usual Value' =
+			VAR ShownWeeks = VALUES ( 'Week'[Week Key] )
+			VAR OtherWeeks = EXCEPT ( ALL ( 'Week'[Week Key] ), ShownWeeks )
+			RETURN CALCULATE ( AVERAGEX ( OtherWeeks, [Measure Value] ), REMOVEFILTERS ( 'Week' ), REMOVEFILTERS ( 'Date' ) )
+		formatString: 0
+		isHidden
+		displayFolder: 6 Unusual weeks
+		lineageTag: 830c552d-a295-5e68-9d0b-f3c95c0f2581
+
+	/// How far the week is below the track's usual level.
+	measure 'Points Below Usual' =
+			VAR ThisValue = [Measure Value]
+			VAR Usual = [Usual Value]
+			RETURN IF ( NOT ISBLANK ( ThisValue ) && NOT ISBLANK ( Usual ), Usual - ThisValue )
+		formatString: 0
+		displayFolder: 6 Unusual weeks
+		lineageTag: 31344223-9ef0-557d-aa83-8391929daf7e
+
+	/// 1 when the drop is at or over the limit.
+	measure 'Unusual Week' =
+			IF ( [Points Below Usual] >= [Rule: Unusual Drop], 1, 0 )
+		formatString: 0
+		isHidden
+		displayFolder: 6 Unusual weeks
+		lineageTag: ebe2dfad-6bcc-5ff2-b2d4-17a3987d197f
+
+	/// Says in words what dropped.
+	measure 'What Happened' =
+			VAR MeasureName = SELECTEDVALUE ( 'Unusual Measure'[Measure] )
+			VAR UnitText = IF ( MeasureName IN { "Attendance", "Participation" }, "%", "" )
+			RETURN MeasureName & " was " & FORMAT ( [Measure Value], "0" ) & UnitText & ", against a usual " & FORMAT ( [Usual Value], "0" ) & UnitText
+		displayFolder: 6 Unusual weeks
+		lineageTag: b6043044-6df4-595a-a880-b56ad98a5ced
+
+	/// The selected track's attendance minus the attendance of all learners. Blank when the track has nothing to compare.
+	measure 'Attendance Gap To Everyone' =
+			IF ( NOT ISBLANK ( [Attendance Rate] ), [Attendance Rate] - CALCULATE ( [Attendance Rate], REMOVEFILTERS ( Track ), REMOVEFILTERS ( Learner ) ) )
+		formatString: 0.0%
+		displayFolder: 6 Unusual weeks
+		lineageTag: 15eedd9b-32ca-50e3-b8bc-5a40d95e5c20
+
+	/// The selected track's participation minus that of all learners. Blank when the track has nothing to compare.
+	measure 'Participation Gap To Everyone' =
+			IF ( NOT ISBLANK ( [Participation Rate] ), [Participation Rate] - CALCULATE ( [Participation Rate], REMOVEFILTERS ( Track ), REMOVEFILTERS ( Learner ) ) )
+		formatString: 0.0%
+		displayFolder: 6 Unusual weeks
+		lineageTag: 9551bb80-cff0-5127-93f6-c9dc642c609c
+
+	/// The selected track's average score minus that of all learners. Blank when the track has nothing to compare.
+	measure 'Score Gap To Everyone' =
+			IF ( NOT ISBLANK ( [Average Score] ), [Average Score] - CALCULATE ( [Average Score], REMOVEFILTERS ( Track ), REMOVEFILTERS ( Learner ) ) )
+		formatString: 0.0
+		displayFolder: 6 Unusual weeks
+		lineageTag: 3b730325-4408-58a5-b613-199811ed1d31
+
+	/// Attendance over the 21 days up to the date shown.
+	measure 'Attendance Rate 3-Week Rolling' =
+			CALCULATE ( [Attendance Rate], DATESINPERIOD ( 'Date'[Date], MAX ( 'Date'[Date] ), -21, DAY ) )
+		formatString: 0.0%
+		displayFolder: 7 Time comparisons
+		lineageTag: bef68fc2-af57-5e34-8e77-41deb025313a
+
+	/// Attendance rate minus the rate seven days earlier.
+	measure 'Attendance Change On Week Before' =
+			VAR CurrentRate = [Attendance Rate]
+			VAR EarlierRate = CALCULATE ( [Attendance Rate], DATEADD ( 'Date'[Date], -7, DAY ) )
+			RETURN IF ( NOT ISBLANK ( CurrentRate ) && NOT ISBLANK ( EarlierRate ), CurrentRate - EarlierRate )
+		formatString: 0.0%
+		displayFolder: 7 Time comparisons
+		lineageTag: 4d0e7407-6915-583d-a743-185917b19a2b
+
+	/// Blank today, because the files hold one intake. It fills in once the same months a year apart are loaded.
+	measure 'Attendance Rate Same Time Last Year' =
+			CALCULATE ( [Attendance Rate], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+		formatString: 0.0%
+		displayFolder: 7 Time comparisons
+		lineageTag: 762fbf11-2416-5eb6-a7b8-99a43439d8d0
+
+	/// The week the page is showing, in words.
+	measure 'Page Week' =
+			"Week starting " & FORMAT ( [As At Week], "d mmm yyyy" ) & IF ( [As At Week] = [Last Class Week], " (latest)", "" )
+		isHidden
+		displayFolder: 8 Page text
+		lineageTag: 051d6d13-78b3-55cf-b63e-3662ef09f1e0
+
+	/// One line on whether the files are safe to use.
+	measure 'Data Health' =
+			VAR ToFix = COUNTROWS ( FILTER ( ALL ( 'Data Check' ), 'Data Check'[Result] = "Fix first" ) ) + 0
+			RETURN IF ( ToFix = 0, "Files checked: nothing to fix before calling", ToFix & " data checks need fixing first. See the Data checks page" )
+		isHidden
+		displayFolder: 8 Page text
+		lineageTag: c0fb9f79-43ce-5811-80f3-45723afd0ac6
+
+	/// Name, track and result for the learner page.
+	measure 'Learner Heading' =
+			IF ( HASONEVALUE ( Learner[Learner Key] ), SELECTEDVALUE ( Learner[Learner] ) & "  |  " & SELECTEDVALUE ( Track[Track] ) & "  |  " & SELECTEDVALUE ( Learner[Cohort] ) & "  |  " & SELECTEDVALUE ( Learner[Status] ), "Right-click a learner on another page to open this page" )
+		isHidden
+		displayFolder: 8 Page text
+		lineageTag: 2458f637-f2e0-5e1a-8e41-3e0551aab7d2
+
+	/// Yes or No for each week on the learner page. Blank for weeks outside the learner's own classes.
+	measure 'On List That Week' =
+			IF ( NOT ISBLANK ( [Class Days Expected] ), SWITCH ( TRUE (), [Weeks Of Evidence] < [Rule: Weeks Looked At], "Too early", [On Call List] = 1, "Yes", "No" ) )
+		isHidden
+		displayFolder: 8 Page text
+		lineageTag: c16838aa-9373-5a17-a4e9-23c82ffa12b7
+
+	/// The reason for each week on the learner page.
+	measure 'Why That Week' =
+			IF ( NOT ISBLANK ( [Class Days Expected] ), [Why] )
+		isHidden
+		displayFolder: 8 Page text
+		lineageTag: b563253c-efbf-591c-aa5b-f1ea776c12e6
+
+	/// 1 new, 2 still on, 3 came off. Used to split the changes page into three lists.
+	measure 'Change Order' =
+			SWITCH ( [Change], "New this week", 1, "Still on the list", 2, "Came off", 3 )
+		formatString: 0
+		isHidden
+		displayFolder: 8 Page text
+		lineageTag: 48f23479-2659-58db-98a2-7507e78b3d96
+
+	column Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 89fa2c18-400d-5df6-8d75-c55a1068b388
+		summarizeBy: none
+		sourceColumn: Placeholder
+
+		annotation SummarizationSetBy = User
+
+	partition 'Key Measures' = m
+		mode: import
+		queryGroup: '3 Tables'
+		source = #table(type table [Placeholder = text], {})
+
+	annotation PBI_ResultType = Table

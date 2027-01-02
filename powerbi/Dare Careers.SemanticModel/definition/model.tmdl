@@ -21,7 +21,7 @@ queryGroup '3 Tables'
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_QueryOrder = ["RootFolder", "AttendedOverMinutes", "fnKey", "fnDate", "fnMinutes", "fnTime", "fnMonday", "fnFeed", "fnSheet", "Files", "ZoomRowsAll", "ZoomRows", "ClassDays", "Classes", "ScoreSheets", "ScoreRows", "StatusRows", "RegisterDays", "RegisterNames", "Learner", "Track", "Week", "Date", "Attendance", "Participation", "Assessment", "Unusual Measure", "Calls A Week", "Data Check"]
+annotation PBI_QueryOrder = ["RootFolder", "AttendedOverMinutes", "fnKey", "fnDate", "fnMinutes", "fnTime", "fnMonday", "fnFeed", "fnSheet", "Files", "ZoomRowsAll", "ZoomRows", "ClassDays", "Classes", "ScoreSheets", "ScoreRows", "StatusRows", "RegisterDays", "RegisterNames", "Learner", "Track", "Week", "Date", "Attendance", "Participation", "Assessment", "Unusual Measure", "Calls A Week", "Data Check", "Key Measures"]
 
 ref table Learner
 ref table Track
@@ -33,3 +33,4 @@ ref table Assessment
 ref table 'Unusual Measure'
 ref table 'Calls A Week'
 ref table 'Data Check'
+ref table 'Key Measures'
