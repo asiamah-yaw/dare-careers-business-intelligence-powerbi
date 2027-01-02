@@ -4,10 +4,11 @@ Run:  py -m unittest discover checks
 """
 import datetime as dt
 import unittest
+from pathlib import Path
 
 from recounting.daily_rows import DayRow
 from recounting.figures import most_serious
-from recounting.read_files import Learner, class_date, minutes, tidy
+from recounting.read_files import Learner, class_date, file_date, minutes, tidy
 from recounting.rule import Judged, Signs, attended, judge, on_list, seriousness
 
 LEARNER = Learner("Any track", "learner@example.com")
@@ -35,6 +36,12 @@ class Reading(unittest.TestCase):
 
     def test_day_comes_before_month(self):
         self.assertEqual(class_date("05-Aug-2024"), MONDAY)
+
+    def test_a_file_name_that_is_not_a_date_stops_with_a_clear_line(self):
+        self.assertEqual(file_date(Path("Week 1/05-Aug-2024.csv")), MONDAY)
+        with self.assertRaises(SystemExit) as stop:
+            file_date(Path("Week 10/final class.csv"))
+        self.assertEqual(stop.exception.code, "ERROR: Week 10/final class.csv does not have a date as its name, such as 05-Aug-2024.csv")
 
 
 class ThirtyMinutes(unittest.TestCase):

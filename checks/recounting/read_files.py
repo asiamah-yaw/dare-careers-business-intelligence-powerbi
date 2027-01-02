@@ -1,6 +1,7 @@
 """Read every track folder into plain rows. Nothing is counted or judged here."""
 import csv
 import datetime as dt
+import sys
 from collections import defaultdict
 from typing import NamedTuple
 
@@ -64,6 +65,14 @@ def class_date(value):
     return dt.datetime.strptime(str(value).strip(), "%d-%b-%Y").date()
 
 
+def file_date(path):
+    """The class date in a Zoom file's name. Stops with one clear line when the name is not a date."""
+    try:
+        return class_date(path.stem)
+    except ValueError:
+        sys.exit(f"ERROR: {path.parent.name}/{path.name} does not have a date as its name, such as 05-Aug-2024.csv")
+
+
 def sheet_rows(sheet):
     """Each row as a dictionary, with the headings as keys."""
     rows = list(sheet.iter_rows(values_only=True))
@@ -79,7 +88,7 @@ def books(folder):
 
 def read_zoom(folder, track):
     for path in sorted(folder.glob("*/*.csv")):
-        day = class_date(path.stem)
+        day = file_date(path)
         week = int("".join(filter(str.isdigit, path.parent.name)))
         with open(path, encoding="utf-8-sig", newline="") as handle:
             exact_repeats_removed = {tuple(row.items()): row for row in csv.DictReader(handle)}
