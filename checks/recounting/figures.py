@@ -31,8 +31,9 @@ def group_figures(intake, group):
     days = [row for row in intake.daily if in_group(row.learner)]
     scores = [score for score in intake.files.scores if in_group(score.learner)]
     results = [result for learner, result in intake.files.results.items() if in_group(learner)]
+    learners = sum(in_group(learner) for learner in intake.learners)
     return {
-        "Learners": sum(in_group(learner) for learner in intake.learners),
+        "Learners": learners,
         "Learner-days": len(days),
         "Attended days": sum(row.attended or 0 for row in days),
         "Attendance rate": average(row.attended for row in days),
@@ -44,6 +45,7 @@ def group_figures(intake, group):
         "Graduates": sum(result.graduation == "graduate" for result in results),
         "Certified": sum(result.certification == "certified" for result in results),
         "Did not graduate": sum(result.graduation == "non graduate" for result in results),
+        "Rows in the learner table": learners,      # the report must list each learner once
     }
 
 

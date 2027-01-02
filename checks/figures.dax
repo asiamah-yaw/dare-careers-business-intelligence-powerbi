@@ -1,0 +1,73 @@
+// Paste into Power BI Desktop: DAX query view, then Run, then Copy > Copy (with headers).
+// Save the copied rows as outputs/powerbi_numbers.csv, then run: py checks/compare.py
+// It returns totals only, under the same names as outputs/recount.json.
+DEFINE
+    // How many rows the table "Every learner, last three weeks" has. More rows than learners means someone is listed twice.
+    MEASURE 'Key Measures'[Rows In Learner Table] =
+        COUNTROWS (
+            FILTER (
+                CROSSJOIN ( SUMMARIZE ( Learner, Learner[Learner], Learner[Cohort], Learner[Status] ), VALUES ( Track[Track] ) ),
+                NOT ISBLANK ( [Signs Low] ) || NOT ISBLANK ( [Why] ) || NOT ISBLANK ( [Recent Attendance Rate] )
+                    || NOT ISBLANK ( [Recent Participation Rate] ) || NOT ISBLANK ( [Recent Average Score] )
+            )
+        )
+    VAR Scopes =
+        UNION ( ROW ( "Scope", "All" ), SELECTCOLUMNS ( Track, "Scope", Track[Track Folder] ) )
+    VAR Names =
+        DATATABLE (
+            "Line", INTEGER, "Item", STRING,
+            {
+                { 1, "Learners" }, { 2, "Learner-days" }, { 3, "Attended days" }, { 4, "Attendance rate" },
+                { 5, "Participation days" }, { 6, "Participation rate" }, { 7, "Took part without attending" },
+                { 8, "Average lab score" }, { 9, "Average quiz score" },
+                { 10, "Graduates" }, { 11, "Certified" }, { 12, "Did not graduate" },
+                { 13, "Rows in the learner table" }
+            }
+        )
+    VAR TrackFigures =
+        SELECTCOLUMNS (
+            CROSSJOIN ( Scopes, Names ),
+            "Figure", [Scope] & " | " & [Item],
+            "Value",
+                VAR OneScope = [Scope]
+                VAR OneLine = [Line]
+                RETURN
+                    CALCULATE (
+                        SWITCH (
+                            OneLine,
+                            1, [Learners], 2, [Class Days Expected], 3, [Attended Days], 4, [Attendance Rate],
+                            5, [Participation Days], 6, [Participation Rate], 7, [Took Part Without Attending],
+                            8, [Average Lab Score], 9, [Average Quiz Score],
+                            10, [Graduates], 11, [Certified Learners], 12, [Learners Who Did Not Graduate],
+                            13, [Rows In Learner Table]
+                        ),
+                        FILTER ( ALL ( Track[Track Folder] ), OneScope = "All" || Track[Track Folder] = OneScope )
+                    )
+        )
+    VAR WeekNames =
+        DATATABLE ( "Line", INTEGER, "Item", STRING, { { 1, "To call" }, { 2, "New" }, { 3, "Still on" }, { 4, "Came off" }, { 5, "Seriousness of the first ten" } } )
+    VAR Weeks =
+        SELECTCOLUMNS (
+            CROSSJOIN ( VALUES ( 'Week'[Week Starting] ), WeekNames ),
+            "Figure", FORMAT ( 'Week'[Week Starting], "yyyy-mm-dd" ) & " | " & [Item],
+            "Value",
+                VAR OneLine = [Line]
+                RETURN
+                    CALCULATE ( SWITCH ( OneLine, 1, [Learners To Call], 2, [New On List], 3, [Still On List], 4, [Came Off List],
+                        5, SUMX ( FILTER ( Learner, [On Call List] = 1 && [Place In List] <= 10 ), [Seriousness] ) + 0 ) )
+        )
+    VAR Unusual =
+        ROW (
+            "Figure", "Unusual weeks",
+            "Value",
+                COUNTROWS (
+                    FILTER (
+                        CROSSJOIN ( VALUES ( Track[Track Folder] ), VALUES ( 'Week'[Week] ), VALUES ( 'Unusual Measure'[Measure] ) ),
+                        [Unusual Week] = 1
+                    )
+                ) + 0
+        )
+
+EVALUATE
+UNION ( TrackFigures, Weeks, Unusual )
+ORDER BY [Figure]

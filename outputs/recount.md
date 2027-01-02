@@ -18,6 +18,7 @@ Written by `checks/recount.py`. Totals only.
 | All: Graduates | 119 |
 | All: Certified | 92 |
 | All: Did not graduate | 21 |
+| All: Rows in the learner table | 140 |
 | Cloud Training: Learners | 40 |
 | Cloud Training: Learner-days | 2000 |
 | Cloud Training: Attended days | 1585 |
@@ -30,6 +31,7 @@ Written by `checks/recount.py`. Totals only.
 | Cloud Training: Graduates | 33 |
 | Cloud Training: Certified | 24 |
 | Cloud Training: Did not graduate | 7 |
+| Cloud Training: Rows in the learner table | 40 |
 | PowerBI Training: Learners | 100 |
 | PowerBI Training: Learner-days | 5000 |
 | PowerBI Training: Attended days | 5000 |
@@ -42,6 +44,7 @@ Written by `checks/recount.py`. Totals only.
 | PowerBI Training: Graduates | 86 |
 | PowerBI Training: Certified | 68 |
 | PowerBI Training: Did not graduate | 14 |
+| PowerBI Training: Rows in the learner table | 100 |
 | 2024-08-05: To call | 0 |
 | 2024-08-05: New | 0 |
 | 2024-08-05: Still on | 0 |
