@@ -15,6 +15,8 @@ You need Windows and Power BI Desktop (free). Built with version 2.161, December
 3. Choose Home > Transform data > Edit parameters. Set `RootFolder` to the full path of your `Module 7 Data` folder.
 4. Choose Home > Refresh. If asked about privacy levels, choose Organizational.
 
+In Power BI Desktop, hold Ctrl when you click a button such as Clear filters or Back.
+
 ## Check the numbers
 
 The recount reads the trainers' files directly and does not use the report. It is then compared with the report, figure by figure.
@@ -42,8 +44,7 @@ To compare the report with the recount, run [checks/figures.dax](checks/figures.
 |---|---|
 | Recount script | Run on the shipped files |
 | Folder reading, tables and date table | Refreshed in Power BI Desktop. Totals match the recount |
-| Calculations, first page, learner page and data checks page | Refreshed in Power BI Desktop. All 90 figures match the recount |
-| Board, unusual weeks and changes pages | Not in the repository yet |
+| All six report pages and the calculations | Refreshed in Power BI Desktop. All 90 figures match the recount |
 
 ## Use of AI
 
